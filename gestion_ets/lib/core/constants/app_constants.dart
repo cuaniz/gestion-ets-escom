@@ -1,17 +1,26 @@
-/// Constantes globales de la aplicación: backend, base de datos local,
-/// llaves de almacenamiento y parámetros oficiales del proceso ETS IPN-ESCOM.
+/// Constantes globales de la aplicación: backend configurable por entorno,
+/// base de datos local, llaves de almacenamiento y parámetros oficiales del
+/// proceso ETS IPN-ESCOM.
+///
+/// Por seguridad (RNF2), no se almacenan credenciales ni llaves API en código
+/// duro dentro de este archivo.
 class AppConstants {
   const AppConstants._();
 
-  // --- Backend (API REST) ---
-  // URL base del backend que expone la oferta de exámenes, carreras y salones.
-  // Sustituir por la URL real del backend del curso antes de compilar a producción.
-  static const String apiBaseUrl = 'https://api.gestionets.escom.ipn.mx/v1';
+  // --- Backend (API REST · HTTPS obligatorio) ---
+  // Se puede configurar en tiempo de compilación con `--dart-define=API_BASE_URL=...`.
+  static const String apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://api.gestionets.escom.ipn.mx/v1',
+  );
 
   static const String endpointExamenes = '/examenes';
   static const String endpointCarreras = '/carreras';
   static const String endpointSalones = '/salones';
   static const String endpointLogin = '/auth/login';
+  static const String endpointRegistro = '/auth/register';
+  static const String endpointRecuperar = '/auth/recover';
+  static const String endpointPerfil = '/auth/profile';
 
   static const Duration connectTimeout = Duration(seconds: 10);
   static const Duration receiveTimeout = Duration(seconds: 15);
@@ -20,16 +29,17 @@ class AppConstants {
   static const String databaseName = 'gestion_ets.db';
   // v2: agrega la tabla `eventos_agenda` (calendario personal del usuario).
   // v3: agrega `tipo_periodo`, `academia` e `indicaciones` a `examenes`.
-  static const int databaseVersion = 3;
+  // v4: agrega la tabla `usuarios` (registro, perfil y recuperación offline).
+  static const int databaseVersion = 4;
 
   static const String tableExamenes = 'examenes';
   static const String tableCarreras = 'carreras';
   static const String tableSalones = 'salones';
   static const String tableFavoritos = 'favoritos';
   static const String tableEventosAgenda = 'eventos_agenda';
+  static const String tableUsuarios = 'usuarios';
 
-  // --- Shared Preferences — llaves ---
-  static const String prefSesionUsuario = 'sesion_usuario';
+  // --- Shared Preferences — llaves no sensibles ---
   static const String prefUltimaSincronizacion = 'ultima_sincronizacion';
   static const String prefVersionSemilla = 'version_semilla';
   static const String prefConvocatoriaEts = 'convocatoria_ets';
@@ -37,14 +47,11 @@ class AppConstants {
   static const String prefSeguimientoEts = 'seguimiento_ets';
   static const String prefPerfilAlumnoEts = 'perfil_alumno_ets';
   static const String prefAnticipacionHoras = 'anticipacion_recordatorio_horas';
+  static const String prefModoTema = 'preferencia_modo_tema';
+  static const String prefNotificacionesActivas = 'preferencia_notificaciones_activas';
 
-  // --- Datos semilla / modo demo offline ---
-  // Al cambiar la versión se vuelve a sembrar la base local con los datos de
-  // ESCOM (planes de estudio 2020). Credenciales del administrador local para
-  // demostrar el Módulo Administrativo sin backend.
-  static const String versionSemilla = 'escom-2020-v13';
-  static const String adminDemoUsuario = 'admin';
-  static const String adminDemoContrasena = 'admin123';
+  // --- Datos semilla ESCOM (planes de estudio 2020) ---
+  static const String versionSemilla = 'escom-2020-v14';
 
   // --- Notificaciones locales ---
   static const String canalRecordatoriosId = 'recordatorios_ets';
@@ -60,6 +67,14 @@ class AppConstants {
   static const int duracionExamenHoras = 2;
   static const double costoEtsPorDefecto = 20.0;
   static const double calificacionMinimaAprobatoria = 6.0;
+
+  /// Preguntas predefinidas para recuperación segura de contraseña sin backend.
+  static const List<String> preguntasSeguridad = <String>[
+    '¿Cuál fue tu primera materia aprobada en ESCOM?',
+    '¿Cuál es el nombre de tu primera mascota?',
+    '¿En qué ciudad o alcaldía naciste?',
+    '¿Cuál es tu libro o película favorita?',
+  ];
 
   // --- Portales y ubicación oficial ESCOM-IPN ---
   static const String urlPortalEscom = 'https://www.escom.ipn.mx';

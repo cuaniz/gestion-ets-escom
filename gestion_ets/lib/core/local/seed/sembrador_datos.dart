@@ -1,9 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../features/auth/data/datasources/auth_local_datasource.dart';
-import '../../../features/auth/data/models/usuario_model.dart';
-import '../../../features/auth/domain/entities/usuario.dart';
 import '../../../features/catalogs/data/datasources/catalogo_local_datasource.dart';
 import '../../../features/catalogs/data/models/carrera_model.dart';
 import '../../../features/catalogs/data/models/salon_model.dart';
@@ -14,28 +11,22 @@ import '../../constants/app_constants.dart';
 import 'datos_semilla_escom.dart';
 
 /// Siembra la base de datos local con datos reales de **ESCOM** la primera vez
-/// que se ejecuta la app (modo *demo offline*), de modo que el buscador, la
-/// tabla, el dashboard, el CRUD y el login administrativo sean demostrables
-/// sin un backend en línea.
+/// que se ejecuta la app (modo *offline-first*), de modo que el buscador, la
+/// tabla, el dashboard y el CRUD sean demostrables sin un backend en línea.
 ///
-/// La siembra es idempotente: solo se ejecuta cuando la versión sembrada en
-/// `SharedPreferences` no coincide con [AppConstants.versionSemilla], por lo
-/// que los cambios que el usuario haga después (altas/bajas) no se pierden al
-/// reiniciar la app.
+/// Por seguridad (RNF2), ya no siembra contraseñas hardcoded: cada usuario
+/// crea su propia cuenta con contraseña encriptada desde la pantalla de registro.
 class SembradorDatos {
   const SembradorDatos({
     required CatalogoLocalDataSource catalogoLocal,
     required ExamenLocalDataSource examenLocal,
-    required AuthLocalDataSource authLocal,
     required SharedPreferences preferencias,
   })  : _catalogoLocal = catalogoLocal,
         _examenLocal = examenLocal,
-        _authLocal = authLocal,
         _prefs = preferencias;
 
   final CatalogoLocalDataSource _catalogoLocal;
   final ExamenLocalDataSource _examenLocal;
-  final AuthLocalDataSource _authLocal;
   final SharedPreferences _prefs;
 
   Future<void> sembrarSiHaceFalta() async {
@@ -55,7 +46,6 @@ class SembradorDatos {
       _examenDePruebaRecordatorio(),
     ];
     await _examenLocal.reemplazarTodo(examenes);
-    await _sembrarAdministradorLocal();
 
     await _prefs.setString(
       AppConstants.prefVersionSemilla,
@@ -87,19 +77,6 @@ class SembradorDatos {
       academia: 'Academia de Gestión y Formación Integral',
       indicaciones: 'Examen de demostración para verificar notificaciones y calendario.',
     );
-  }
-
-  /// Crea una cuenta administrativa local (offline) para poder demostrar el
-  /// Módulo Administrativo sin backend: usuario `admin` / contraseña `admin123`.
-  Future<void> _sembrarAdministradorLocal() async {
-    const UsuarioModel admin = UsuarioModel(
-      id: 'admin-local',
-      nombreUsuario: AppConstants.adminDemoUsuario,
-      nombreCompleto: 'Administrador ESCOM',
-      rol: RolUsuario.administrador,
-      contrasenaEncriptada: '',
-    );
-    await _authLocal.respaldarCredencial(admin, AppConstants.adminDemoContrasena);
   }
 
   /// Horas de inicio disponibles para los ETS. Cada examen dura **2 horas** y

@@ -50,6 +50,9 @@ class AppDatabase {
             "ALTER TABLE ${AppConstants.tableExamenes} ADD COLUMN indicaciones TEXT NOT NULL DEFAULT ''",
           );
         }
+        if (versionAnterior < 4) {
+          await _crearTablaUsuarios(db);
+        }
       },
       onCreate: (Database db, int version) async {
         await db.execute('''
@@ -95,7 +98,31 @@ class AppDatabase {
         );
 
         await _crearTablaEventosAgenda(db);
+        await _crearTablaUsuarios(db);
       },
+    );
+  }
+
+  /// Tabla local de **usuarios registrados** (autenticación offline-first con
+  /// contraseñas y respuestas de seguridad encriptadas con SHA-256 + sal).
+  static Future<void> _crearTablaUsuarios(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ${AppConstants.tableUsuarios} (
+        id TEXT PRIMARY KEY,
+        correo TEXT NOT NULL UNIQUE,
+        nombre_usuario TEXT NOT NULL,
+        nombre_completo TEXT NOT NULL,
+        boleta TEXT NOT NULL DEFAULT '',
+        rol TEXT NOT NULL,
+        avatar_path TEXT NOT NULL DEFAULT '',
+        contrasena_hash TEXT NOT NULL,
+        pregunta_seguridad TEXT NOT NULL DEFAULT '',
+        respuesta_seguridad_hash TEXT NOT NULL DEFAULT '',
+        creado_en TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_usuarios_correo ON ${AppConstants.tableUsuarios} (correo)',
     );
   }
 

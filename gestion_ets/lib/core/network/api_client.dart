@@ -7,51 +7,78 @@ import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 import '../error/exceptions.dart';
 
-/// Envoltura sobre [http.Client] que centraliza el consumo de la API REST y
-/// traduce las respuestas/errores de red a las [Exception]s del dominio
-/// (`ServerException`, `NotFoundException`, `InternalServerErrorException`,
-/// `TimeoutException`, `NoConnectionException`).
-///
-/// Los datasources remotos NO deben usar `http` directamente: pasan siempre
-/// por aquí para que el manejo de errores (timeouts, 404, 500) sea uniforme
-/// y profesional en toda la app.
+/// Envoltura sobre [http.Client] que centraliza el consumo de la API REST,
+/// verifica comunicación segura HTTPS, adjunta automáticamente el token JWT
+/// (`Authorization: Bearer`) cuando existe sesión activa y traduce los errores
+/// de red a las [Exception]s del dominio.
 class ApiClient {
-  ApiClient({http.Client? cliente, String? baseUrl})
-      : _cliente = cliente ?? http.Client(),
-        _baseUrl = baseUrl ?? AppConstants.apiBaseUrl;
+  ApiClient({
+    http.Client? cliente,
+    String? baseUrl,
+    Future<String?> Function()? proveedorToken,
+  })  : _cliente = cliente ?? http.Client(),
+        _baseUrl = baseUrl ?? AppConstants.apiBaseUrl,
+        _proveedorToken = proveedorToken;
 
   final http.Client _cliente;
   final String _baseUrl;
+  final Future<String?> Function()? _proveedorToken;
 
   Future<dynamic> obtener(String endpoint, {Map<String, String>? parametros}) {
-    final Uri uri = Uri.parse('$_baseUrl$endpoint')
-        .replace(queryParameters: parametros);
-    return _ejecutar(() => _cliente.get(uri, headers: _encabezados()));
+    final Uri uri = _construirUri(endpoint, parametros: parametros);
+    return _ejecutar(() async {
+      final Map<String, String> headers = await _encabezados();
+      return _cliente.get(uri, headers: headers);
+    });
   }
 
   Future<dynamic> publicar(String endpoint, {Object? cuerpo}) {
-    final Uri uri = Uri.parse('$_baseUrl$endpoint');
-    return _ejecutar(
-      () => _cliente.post(uri, headers: _encabezados(), body: jsonEncode(cuerpo)),
-    );
+    final Uri uri = _construirUri(endpoint);
+    return _ejecutar(() async {
+      final Map<String, String> headers = await _encabezados();
+      return _cliente.post(uri, headers: headers, body: jsonEncode(cuerpo));
+    });
   }
 
   Future<dynamic> actualizar(String endpoint, {Object? cuerpo}) {
-    final Uri uri = Uri.parse('$_baseUrl$endpoint');
-    return _ejecutar(
-      () => _cliente.put(uri, headers: _encabezados(), body: jsonEncode(cuerpo)),
-    );
+    final Uri uri = _construirUri(endpoint);
+    return _ejecutar(() async {
+      final Map<String, String> headers = await _encabezados();
+      return _cliente.put(uri, headers: headers, body: jsonEncode(cuerpo));
+    });
   }
 
   Future<dynamic> eliminar(String endpoint) {
-    final Uri uri = Uri.parse('$_baseUrl$endpoint');
-    return _ejecutar(() => _cliente.delete(uri, headers: _encabezados()));
+    final Uri uri = _construirUri(endpoint);
+    return _ejecutar(() async {
+      final Map<String, String> headers = await _encabezados();
+      return _cliente.delete(uri, headers: headers);
+    });
   }
 
-  Map<String, String> _encabezados() => const <String, String>{
-        'Content-Type': 'application/json; charset=utf-8',
-        'Accept': 'application/json',
-      };
+  Uri _construirUri(String endpoint, {Map<String, String>? parametros}) {
+    final Uri uri = Uri.parse('$_baseUrl$endpoint')
+        .replace(queryParameters: parametros);
+    final bool esLocalhost = uri.host == 'localhost' || uri.host == '127.0.0.1';
+    if (uri.scheme != 'https' && !esLocalhost) {
+      throw const ServerException(
+        'Por seguridad solo se permiten conexiones encriptadas HTTPS/TLS',
+      );
+    }
+    return uri;
+  }
+
+  Future<Map<String, String>> _encabezados() async {
+    final Map<String, String> headers = <String, String>{
+      'Content-Type': 'application/json; charset=utf-8',
+      'Accept': 'application/json',
+    };
+    final String? token = await _proveedorToken?.call();
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
+  }
 
   /// Ejecuta la petición aplicando timeout y traduciendo códigos de estado /
   /// errores de bajo nivel a excepciones del dominio.
@@ -63,6 +90,14 @@ class ApiClient {
       );
       return _interpretar(respuesta);
     } on TimeoutException {
+      rethrow;
+    } on NotFoundException {
+      rethrow;
+    } on InternalServerErrorException {
+      rethrow;
+    } on CredencialesInvalidasException {
+      rethrow;
+    } on ServerException {
       rethrow;
     } on SocketException {
       throw const NoConnectionException();
