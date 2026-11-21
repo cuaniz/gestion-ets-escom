@@ -73,6 +73,7 @@ void main() {
           examenId: 'e1',
           paso: PasoTramiteEts.registradoSaes,
           comprobanteImpreso: true,
+          comprobanteFotoPath: '/media/comprobantes/voucher.jpg',
           folioSaes: 'FOL-77',
           calificacion: 9.0,
         ),
@@ -80,15 +81,27 @@ void main() {
       final SeguimientoExamen? seg = ds.leerSeguimientos()['e1'];
       expect(seg?.paso, PasoTramiteEts.registradoSaes);
       expect(seg?.comprobanteImpreso, isTrue);
+      expect(seg?.comprobanteFotoPath, '/media/comprobantes/voucher.jpg');
       expect(seg?.calificacion, 9.0);
 
       await ds.guardarPerfilAlumno(
-        const PerfilAlumnoEts(nombre: 'Luis García', boleta: '2024630199'),
+        const PerfilAlumnoEts(
+          nombre: 'Luis García',
+          boleta: '2024630199',
+          avatarPath: '/media/avatars/luis.jpg',
+        ),
       );
       expect(ds.leerPerfilAlumno().boleta, '2024630199');
+      expect(ds.leerPerfilAlumno().avatarPath, '/media/avatars/luis.jpg');
 
       await ds.guardarAnticipacionHoras(48);
       expect(ds.leerAnticipacionHoras(), 48);
+
+      await ds.guardarModoTema(ThemeMode.dark);
+      expect(ds.leerModoTema(), ThemeMode.dark);
+
+      await ds.guardarNotificacionesActivas(false);
+      expect(ds.leerNotificacionesActivas(), isFalse);
     });
   });
 

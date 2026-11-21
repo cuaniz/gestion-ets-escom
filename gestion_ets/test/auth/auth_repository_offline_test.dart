@@ -1,76 +1,213 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gestion_ets/core/error/failures.dart';
 import 'package:gestion_ets/core/error/exceptions.dart';
+import 'package:gestion_ets/core/error/failures.dart';
 import 'package:gestion_ets/core/network/api_client.dart';
+import 'package:gestion_ets/core/security/jwt_token_service.dart';
+import 'package:gestion_ets/core/security/secure_storage_service.dart';
 import 'package:gestion_ets/features/auth/data/datasources/auth_local_datasource.dart';
 import 'package:gestion_ets/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:gestion_ets/features/auth/data/models/usuario_model.dart';
 import 'package:gestion_ets/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:gestion_ets/features/auth/domain/entities/usuario.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-/// Remoto que simula "sin backend": lanza siempre una excepción de red,
-/// forzando el camino offline-first (respaldo local encriptado).
+/// Remoto que simula "sin backend": lanza siempre `NoConnectionException`,
+/// ejercitando el flujo offline-first completo (SQLite + SHA-256 + JWT local).
 class _RemotoSinConexion extends AuthRemoteDataSource {
   _RemotoSinConexion() : super(ApiClient());
 
   @override
-  Future<UsuarioModel> iniciarSesion({
+  Future<AuthRemoteResponse> iniciarSesion({
     required String nombreUsuario,
     required String contrasena,
   }) async {
     throw const NoConnectionException();
   }
+
+  @override
+  Future<AuthRemoteResponse> registrarUsuario({
+    required String nombreCompleto,
+    required String correo,
+    required String contrasena,
+    String boleta = '',
+    RolUsuario rol = RolUsuario.estudiante,
+    required String preguntaSeguridad,
+    required String respuestaSeguridad,
+  }) async {
+    throw const NoConnectionException();
+  }
+
+  @override
+  Future<void> recuperarContrasena({
+    required String correo,
+    required String respuestaSeguridad,
+    required String nuevaContrasena,
+  }) async {
+    throw const NoConnectionException();
+  }
+
+  @override
+  Future<UsuarioModel> actualizarPerfil({
+    required String nombreCompleto,
+    required String correo,
+    String boleta = '',
+  }) async {
+    throw const NoConnectionException();
+  }
 }
 
-/// Verifica el inicio de sesión del administrador en **modo demo offline**
-/// (Módulo Administrativo · Autenticación) tal como queda sembrado por
-/// `SembradorDatos`: usuario `admin` / contraseña `admin123` encriptada.
 void main() {
-  late AuthRepositoryImpl repo;
+  late InMemoryUsuariosStore store;
+  late InMemorySecureStorageService secureStorage;
+  late JwtTokenService jwtService;
   late AuthLocalDataSource local;
+  late AuthRepositoryImpl repo;
 
-  setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    local = AuthLocalDataSource(prefs);
-
-    // Reproduce el sembrado de la credencial administrativa local.
-    const UsuarioModel admin = UsuarioModel(
-      id: 'admin-local',
-      nombreUsuario: 'admin',
-      nombreCompleto: 'Administrador ESCOM',
-      rol: RolUsuario.administrador,
-      contrasenaEncriptada: '',
+  setUp(() {
+    store = InMemoryUsuariosStore();
+    secureStorage = InMemorySecureStorageService();
+    jwtService = JwtTokenService(secureStorage);
+    local = AuthLocalDataSource(
+      store: store,
+      secureStorage: secureStorage,
+      jwtService: jwtService,
     );
-    await local.respaldarCredencial(admin, 'admin123');
-
     repo = AuthRepositoryImpl(remoto: _RemotoSinConexion(), local: local);
   });
 
-  test('admin/admin123 inicia sesión vía respaldo local sin conexión',
-      () async {
-    final Usuario usuario = await repo.iniciarSesion(
-      nombreUsuario: 'admin',
-      contrasena: 'admin123',
+  test('registro offline crea cuenta con hash, emite JWT y mantiene sesión', () async {
+    expect(await repo.existenUsuariosLocales(), isFalse);
+
+    final Usuario creado = await repo.registrarUsuario(
+      nombreCompleto: 'Ana Torres',
+      correo: 'ana.torres@alumno.ipn.mx',
+      contrasena: 'Escom2026!',
+      boleta: '2023630123',
+      rol: RolUsuario.administrador,
+      preguntaSeguridad: '¿Cuál es el nombre de tu primera mascota?',
+      respuestaSeguridad: 'Toby',
     );
 
-    expect(usuario.nombreUsuario, 'admin');
-    expect(usuario.rol, RolUsuario.administrador);
-  });
+    expect(creado.correo, 'ana.torres@alumno.ipn.mx');
+    expect(creado.rol, RolUsuario.administrador);
+    expect(await repo.existenUsuariosLocales(), isTrue);
 
-  test('contraseña incorrecta sin conexión lanza CredencialesFailure',
-      () async {
-    expect(
-      () => repo.iniciarSesion(nombreUsuario: 'admin', contrasena: 'malísima'),
-      throwsA(isA<CredencialesFailure>()),
-    );
-  });
+    final TokenInfo? token = await jwtService.inspeccionarTokenActual();
+    expect(token, isNotNull);
+    expect(token!.estaExpirado, isFalse);
+    expect(token.correo, 'ana.torres@alumno.ipn.mx');
 
-  test('la sesión queda persistida tras un login exitoso', () async {
-    await repo.iniciarSesion(nombreUsuario: 'admin', contrasena: 'admin123');
     final Usuario? sesion = await repo.obtenerSesionActual();
     expect(sesion, isNotNull);
-    expect(sesion!.nombreUsuario, 'admin');
+    expect(sesion!.id, creado.id);
+  });
+
+  test('login offline valida contraseña y rechaza credenciales erróneas', () async {
+    await repo.registrarUsuario(
+      nombreCompleto: 'Carlos Pérez',
+      correo: 'carlos@alumno.ipn.mx',
+      contrasena: 'Password1',
+      preguntaSeguridad: '¿En qué ciudad naciste?',
+      respuestaSeguridad: 'CDMX',
+    );
+    await repo.cerrarSesion();
+    expect(await repo.obtenerSesionActual(), isNull);
+    expect(await jwtService.obtenerTokenValido(), isNull);
+
+    expect(
+      () => repo.iniciarSesion(
+        nombreUsuario: 'carlos@alumno.ipn.mx',
+        contrasena: 'Incorrecta1',
+      ),
+      throwsA(isA<CredencialesFailure>()),
+    );
+
+    final Usuario autenticado = await repo.iniciarSesion(
+      nombreUsuario: 'carlos@alumno.ipn.mx',
+      contrasena: 'Password1',
+    );
+    expect(autenticado.nombreCompleto, 'Carlos Pérez');
+    expect(await jwtService.obtenerTokenValido(), isNotNull);
+  });
+
+  test('recuperación de contraseña verifica respuesta de seguridad y actualiza hash', () async {
+    await repo.registrarUsuario(
+      nombreCompleto: 'Lucía Gómez',
+      correo: 'lucia@alumno.ipn.mx',
+      contrasena: 'Inicial2026',
+      preguntaSeguridad: '¿Cuál fue tu primera materia aprobada en ESCOM?',
+      respuestaSeguridad: 'Calculo',
+    );
+    await repo.cerrarSesion();
+
+    final String pregunta =
+        await repo.obtenerPreguntaSeguridad('lucia@alumno.ipn.mx');
+    expect(pregunta, contains('primera materia'));
+
+    await expectLater(
+      repo.recuperarContrasena(
+        correo: 'lucia@alumno.ipn.mx',
+        respuestaSeguridad: 'Incorrecta',
+        nuevaContrasena: 'NuevaPass2026',
+      ),
+      throwsA(isA<CredencialesFailure>()),
+    );
+
+    await repo.recuperarContrasena(
+      correo: 'lucia@alumno.ipn.mx',
+      respuestaSeguridad: '  calculo ',
+      nuevaContrasena: 'NuevaPass2026',
+    );
+
+    await expectLater(
+      repo.iniciarSesion(
+        nombreUsuario: 'lucia@alumno.ipn.mx',
+        contrasena: 'Inicial2026',
+      ),
+      throwsA(isA<CredencialesFailure>()),
+    );
+
+    final Usuario loginNuevo = await repo.iniciarSesion(
+      nombreUsuario: 'lucia@alumno.ipn.mx',
+      contrasena: 'NuevaPass2026',
+    );
+    expect(loginNuevo.correo, 'lucia@alumno.ipn.mx');
+  });
+
+  test('actualización de perfil y avatar persisten en cuenta y sesión', () async {
+    await repo.registrarUsuario(
+      nombreCompleto: 'Sofía Ruiz',
+      correo: 'sofia@alumno.ipn.mx',
+      contrasena: 'Escom2026',
+      preguntaSeguridad: '¿Cuál es tu libro favorito?',
+      respuestaSeguridad: 'Dune',
+    );
+
+    final Usuario editado = await repo.actualizarPerfil(
+      nombreCompleto: 'Sofía Ruiz Mendoza',
+      correo: 'sofia.ruiz@alumno.ipn.mx',
+      boleta: '2024630888',
+      avatarPath: '/data/user/0/app/files/media/avatars/foto.jpg',
+    );
+
+    expect(editado.nombreCompleto, 'Sofía Ruiz Mendoza');
+    expect(editado.correo, 'sofia.ruiz@alumno.ipn.mx');
+    expect(editado.boleta, '2024630888');
+    expect(editado.avatarPath, contains('foto.jpg'));
+
+    final Usuario? restaurado = await repo.obtenerSesionActual();
+    expect(restaurado?.avatarPath, editado.avatarPath);
+  });
+
+  test('si el JWT fue revocado o expiró, obtenerSesionActual devuelve null', () async {
+    await repo.registrarUsuario(
+      nombreCompleto: 'Diego Lara',
+      correo: 'diego@alumno.ipn.mx',
+      contrasena: 'Escom2026',
+      preguntaSeguridad: '¿En qué ciudad naciste?',
+      respuestaSeguridad: 'Puebla',
+    );
+
+    await jwtService.revocarToken();
+    expect(await repo.obtenerSesionActual(), isNull);
   });
 }
