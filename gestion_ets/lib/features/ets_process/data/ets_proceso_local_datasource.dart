@@ -1,8 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../../core/constants/app_constants.dart';
+import '../../../core/constants/app_constants.dart';
 import '../domain/entities/ets_proceso_models.dart';
 
 /// Persistencia local en `SharedPreferences` para todo el flujo específico de
@@ -135,6 +136,34 @@ class EtsProcesoLocalDataSource {
 
   Future<void> guardarAnticipacionHoras(int horas) {
     return _prefs.setInt(AppConstants.prefAnticipacionHoras, horas);
+  }
+
+  // --- Preferencias de la cuenta (Tema y notificaciones globales) ---
+
+  ThemeMode leerModoTema() {
+    final String? valor = _prefs.getString(AppConstants.prefModoTema);
+    return switch (valor) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
+
+  Future<void> guardarModoTema(ThemeMode modo) {
+    final String texto = switch (modo) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    return _prefs.setString(AppConstants.prefModoTema, texto);
+  }
+
+  bool leerNotificacionesActivas() {
+    return _prefs.getBool(AppConstants.prefNotificacionesActivas) ?? true;
+  }
+
+  Future<void> guardarNotificacionesActivas(bool activas) {
+    return _prefs.setBool(AppConstants.prefNotificacionesActivas, activas);
   }
 }
 

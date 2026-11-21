@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/injection_container.dart';
@@ -125,6 +126,37 @@ class AnticipacionRecordatorioNotifier extends Notifier<int> {
   Future<void> seleccionarHoras(int horas) async {
     state = horas;
     await _local.guardarAnticipacionHoras(horas);
+  }
+}
+
+/// Preferencia global de tema visual (Sistema / Claro / Oscuro).
+final NotifierProvider<TemaModoNotifier, ThemeMode> temaModoProvider =
+    NotifierProvider<TemaModoNotifier, ThemeMode>(TemaModoNotifier.new);
+
+class TemaModoNotifier extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() => _local.leerModoTema();
+
+  Future<void> seleccionar(ThemeMode modo) async {
+    state = modo;
+    await _local.guardarModoTema(modo);
+  }
+}
+
+/// Preferencia global para habilitar/pausar recordatorios locales de ETS.
+final NotifierProvider<NotificacionesActivasNotifier, bool>
+    notificacionesActivasProvider =
+    NotifierProvider<NotificacionesActivasNotifier, bool>(
+  NotificacionesActivasNotifier.new,
+);
+
+class NotificacionesActivasNotifier extends Notifier<bool> {
+  @override
+  bool build() => _local.leerNotificacionesActivas();
+
+  Future<void> cambiar(bool activas) async {
+    state = activas;
+    await _local.guardarNotificacionesActivas(activas);
   }
 }
 

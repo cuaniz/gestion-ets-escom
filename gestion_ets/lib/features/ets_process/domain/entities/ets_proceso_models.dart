@@ -138,13 +138,15 @@ enum PasoTramiteEts {
 }
 
 /// Control personal del estudiante para un ETS guardado en **Mis ETS**:
-/// avance del trámite, comprobantes de SAES impresos, folio y calificación.
+/// avance del trámite, comprobantes de SAES impresos, foto de comprobante,
+/// folio y calificación.
 class SeguimientoExamen {
   const SeguimientoExamen({
     required this.examenId,
     this.paso = PasoTramiteEts.pendiente,
     this.folioSaes = '',
     this.comprobanteImpreso = false,
+    this.comprobanteFotoPath = '',
     this.calificacion,
     this.notas = '',
   });
@@ -155,6 +157,7 @@ class SeguimientoExamen {
       paso: PasoTramiteEts.desdeNombre(json['paso'] as String?),
       folioSaes: json['folioSaes'] as String? ?? '',
       comprobanteImpreso: json['comprobanteImpreso'] as bool? ?? false,
+      comprobanteFotoPath: json['comprobanteFotoPath'] as String? ?? '',
       calificacion: (json['calificacion'] as num?)?.toDouble(),
       notas: json['notas'] as String? ?? '',
     );
@@ -164,6 +167,7 @@ class SeguimientoExamen {
   final PasoTramiteEts paso;
   final String folioSaes;
   final bool comprobanteImpreso;
+  final String comprobanteFotoPath;
   final double? calificacion;
   final String notas;
 
@@ -173,6 +177,7 @@ class SeguimientoExamen {
       'paso': paso.name,
       'folioSaes': folioSaes,
       'comprobanteImpreso': comprobanteImpreso,
+      'comprobanteFotoPath': comprobanteFotoPath,
       'calificacion': calificacion,
       'notas': notas,
     };
@@ -182,6 +187,7 @@ class SeguimientoExamen {
     PasoTramiteEts? paso,
     String? folioSaes,
     bool? comprobanteImpreso,
+    String? comprobanteFotoPath,
     double? calificacion,
     bool limpiarCalificacion = false,
     String? notas,
@@ -191,6 +197,7 @@ class SeguimientoExamen {
       paso: paso ?? this.paso,
       folioSaes: folioSaes ?? this.folioSaes,
       comprobanteImpreso: comprobanteImpreso ?? this.comprobanteImpreso,
+      comprobanteFotoPath: comprobanteFotoPath ?? this.comprobanteFotoPath,
       calificacion:
           limpiarCalificacion ? null : (calificacion ?? this.calificacion),
       notas: notas ?? this.notas,
@@ -198,34 +205,49 @@ class SeguimientoExamen {
   }
 }
 
-/// Datos opcionales del estudiante guardados localmente para mostrar su boleta
-/// en **Mis ETS**, en los recordatorios de voucher y en el PDF exportado.
+/// Datos opcionales del estudiante guardados localmente para mostrar su perfil,
+/// avatar y boleta en **Mis ETS**, **Perfil** y en el PDF exportado.
 class PerfilAlumnoEts {
-  const PerfilAlumnoEts({this.nombre = '', this.boleta = ''});
+  const PerfilAlumnoEts({
+    this.nombre = '',
+    this.boleta = '',
+    this.avatarPath = '',
+  });
 
   factory PerfilAlumnoEts.fromJson(Map<String, dynamic> json) {
     return PerfilAlumnoEts(
       nombre: json['nombre'] as String? ?? '',
       boleta: json['boleta'] as String? ?? '',
+      avatarPath: json['avatarPath'] as String? ?? '',
     );
   }
 
   final String nombre;
   final String boleta;
+  final String avatarPath;
 
-  bool get tieneDatos => nombre.trim().isNotEmpty || boleta.trim().isNotEmpty;
+  bool get tieneDatos =>
+      nombre.trim().isNotEmpty ||
+      boleta.trim().isNotEmpty ||
+      avatarPath.trim().isNotEmpty;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
       'nombre': nombre,
       'boleta': boleta,
+      'avatarPath': avatarPath,
     };
   }
 
-  PerfilAlumnoEts copyWith({String? nombre, String? boleta}) {
+  PerfilAlumnoEts copyWith({
+    String? nombre,
+    String? boleta,
+    String? avatarPath,
+  }) {
     return PerfilAlumnoEts(
       nombre: nombre ?? this.nombre,
       boleta: boleta ?? this.boleta,
+      avatarPath: avatarPath ?? this.avatarPath,
     );
   }
 }

@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../routing/app_router.dart';
 import '../../../auth/domain/entities/usuario.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../catalogs/presentation/screens/catalogos_screen.dart';
@@ -9,7 +12,7 @@ import '../../../exams/presentation/screens/examenes_admin_screen.dart';
 
 /// Cascarón del **Módulo Administrativo (Gestión)**: agrupa Dashboard,
 /// CRUD de exámenes y Catálogos detrás de una barra de navegación inferior
-/// Material 3, una vez que el usuario inició sesión.
+/// Material 3, con acceso rápido al perfil del usuario y cierre de sesión JWT.
 class AdminPanelScreen extends ConsumerStatefulWidget {
   const AdminPanelScreen({super.key});
 
@@ -29,6 +32,9 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
   @override
   Widget build(BuildContext context) {
     final Usuario? usuario = ref.watch(sesionAuthProvider).valueOrNull;
+    final String avatarPath = usuario?.avatarPath ?? '';
+    final bool tieneAvatar =
+        avatarPath.isNotEmpty && File(avatarPath).existsSync();
 
     return Scaffold(
       appBar: AppBar(
@@ -36,9 +42,17 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
         actions: <Widget>[
           PopupMenuButton<String>(
             tooltip: 'Cuenta',
-            icon: const CircleAvatar(child: Icon(Icons.person_rounded, size: 20)),
+            icon: CircleAvatar(
+              backgroundImage:
+                  tieneAvatar ? FileImage(File(avatarPath)) : null,
+              child: tieneAvatar
+                  ? null
+                  : const Icon(Icons.person_rounded, size: 20),
+            ),
             onSelected: (String accion) {
-              if (accion == 'salir') {
+              if (accion == 'perfil') {
+                Navigator.of(context).pushNamed(RutasApp.perfil);
+              } else if (accion == 'salir') {
                 _confirmarCierreSesion(context);
               }
             },
@@ -51,8 +65,19 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
                 ),
               ),
               if (usuario != null)
-                PopupMenuItem<String>(enabled: false, child: Text(usuario.rol.etiqueta)),
+                PopupMenuItem<String>(
+                  enabled: false,
+                  child: Text('${usuario.rol.etiqueta} · ${usuario.identificadorVisible}'),
+                ),
               const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'perfil',
+                child: ListTile(
+                  leading: Icon(Icons.manage_accounts_outlined),
+                  title: Text('Mi perfil y preferencias'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
               const PopupMenuItem<String>(
                 value: 'salir',
                 child: ListTile(
@@ -89,7 +114,9 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
       context: context,
       builder: (BuildContext contexto) => AlertDialog(
         title: const Text('Cerrar sesión'),
-        content: const Text('¿Seguro que deseas salir del panel administrativo?'),
+        content: const Text(
+          '¿Seguro que deseas salir del panel administrativo y revocar tu token JWT?',
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(contexto).pop(false),
@@ -106,7 +133,10 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
     if (confirmar ?? false) {
       await ref.read(sesionAuthProvider.notifier).cerrarSesion();
       if (context.mounted) {
-        Navigator.of(context).pushNamedAndRemoveUntil('/', (Route<dynamic> ruta) => false);
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          RutasApp.inicio,
+          (Route<dynamic> ruta) => false,
+        );
       }
     }
   }

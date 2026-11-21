@@ -3,14 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../agenda/presentation/screens/agenda_screen.dart';
 import '../../../ets_process/presentation/screens/guia_ets_screen.dart';
 import '../../../exams/presentation/screens/busqueda_screen.dart';
+import '../../../profile/presentation/screens/perfil_screen.dart';
 
-/// Cascarón del **Módulo Público (Consulta)**: agrupa el Buscador Inteligente,
-/// Mis ETS (calendario personal + control de pago y trámite) y la Guía ETS
-/// oficial del IPN/ESCOM tras una barra de navegación inferior Material 3.
-///
-/// Cada destino conserva su propio `Scaffold`/`AppBar`; el `IndexedStack`
-/// preserva su estado (filtros de búsqueda, mes seleccionado, verificador) al
-/// cambiar de pestaña.
+/// Cascarón del **Módulo Público**: agrupa el Buscador Inteligente, Mis ETS,
+/// la Guía ETS oficial del IPN/ESCOM y Mi Perfil (cuenta, avatar y preferencias)
+/// tras una barra de navegación inferior Material 3.
 class InicioShell extends StatefulWidget {
   const InicioShell({super.key});
 
@@ -34,6 +31,7 @@ class _InicioShellState extends State<InicioShell> {
         onIrAGuia: () => _cambiarTab(2),
       ),
       const GuiaEtsScreen(),
+      const PerfilScreen(),
     ];
 
     return Scaffold(
@@ -59,6 +57,11 @@ class _InicioShellState extends State<InicioShell> {
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon: Icon(Icons.menu_book_rounded),
             label: 'Guía ETS',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Perfil',
           ),
         ],
       ),
