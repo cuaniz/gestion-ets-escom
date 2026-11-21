@@ -7,11 +7,11 @@ import '../datasources/auth_local_datasource.dart';
 import '../datasources/auth_remote_datasource.dart';
 import '../models/usuario_model.dart';
 
-/// Implementación *offline-first* de [AuthRepository]: intenta validar las
-/// credenciales contra el backend (que resguarda las contraseñas
-/// encriptadas) y, si no hay conexión, recurre al respaldo local encriptado
-/// con `PasswordHasher` para que el Módulo Administrativo siga siendo
-/// accesible sin internet.
+/// Implementación *offline-first* de [AuthRepository]:
+/// - Intenta operar con el backend HTTPS (con JWT) cuando está disponible.
+/// - Si no hay conexión o backend activo, opera de forma íntegra y segura
+///   contra SQLite (`SHA-256 + sal`) y emite/verifica un JWT local en Android
+///   Keystore (`SecureStorageService` + `JwtTokenService`).
 class AuthRepositoryImpl implements AuthRepository {
   const AuthRepositoryImpl({
     required AuthRemoteDataSource remoto,
@@ -28,38 +28,180 @@ class AuthRepositoryImpl implements AuthRepository {
     required String contrasena,
   }) async {
     try {
-      final UsuarioModel usuario = await _remoto.iniciarSesion(
+      final AuthRemoteResponse respuesta = await _remoto.iniciarSesion(
         nombreUsuario: nombreUsuario,
         contrasena: contrasena,
       );
-      await _local.guardarSesion(usuario);
-      await _local.respaldarCredencial(usuario, contrasena);
-      return usuario.aEntidad();
+      await _local.respaldarUsuarioRemoto(respuesta.usuario, contrasena);
+      await _local.guardarSesionYToken(
+        respuesta.usuario,
+        tokenExterno: respuesta.token,
+      );
+      return respuesta.usuario.aEntidad();
     } on CredencialesInvalidasException catch (error) {
       throw mapearAFailure(error);
     } on Exception {
-      return _iniciarSesionConRespaldoLocal(nombreUsuario, contrasena);
+      return _iniciarSesionLocal(nombreUsuario, contrasena);
     }
   }
 
-  Future<Usuario> _iniciarSesionConRespaldoLocal(
+  Future<Usuario> _iniciarSesionLocal(
     String nombreUsuario,
     String contrasena,
   ) async {
     try {
-      final bool valido = await _local.validarCredencialRespaldo(nombreUsuario, contrasena);
-      if (!valido) {
-        throw const CredencialesFailure();
-      }
-      final UsuarioModel? perfil =
-          await _local.obtenerPerfilRespaldo() ?? await _local.obtenerSesion();
-      if (perfil == null) {
-        throw const SinConexionFailure(
-          'Sin conexión: inicia sesión una vez con internet para continuar sin conexión',
+      final UsuarioModel? usuario = await _local.validarCredencialesLocales(
+        nombreUsuario,
+        contrasena,
+      );
+      if (usuario == null) {
+        throw const CredencialesFailure(
+          'Correo/usuario o contraseña incorrectos',
         );
       }
-      await _local.guardarSesion(perfil);
-      return perfil.aEntidad();
+      await _local.guardarSesionYToken(usuario);
+      return usuario.aEntidad();
+    } on Exception catch (error) {
+      throw mapearAFailure(error);
+    }
+  }
+
+  @override
+  Future<Usuario> registrarUsuario({
+    required String nombreCompleto,
+    required String correo,
+    required String contrasena,
+    String boleta = '',
+    RolUsuario rol = RolUsuario.estudiante,
+    required String preguntaSeguridad,
+    required String respuestaSeguridad,
+  }) async {
+    try {
+      final AuthRemoteResponse respuesta = await _remoto.registrarUsuario(
+        nombreCompleto: nombreCompleto,
+        correo: correo,
+        contrasena: contrasena,
+        boleta: boleta,
+        rol: rol,
+        preguntaSeguridad: preguntaSeguridad,
+        respuestaSeguridad: respuestaSeguridad,
+      );
+      await _local.respaldarUsuarioRemoto(respuesta.usuario, contrasena);
+      await _local.guardarSesionYToken(
+        respuesta.usuario,
+        tokenExterno: respuesta.token,
+      );
+      return respuesta.usuario.aEntidad();
+    } on CredencialesInvalidasException catch (error) {
+      throw mapearAFailure(error);
+    } on Exception {
+      try {
+        final UsuarioModel creado = await _local.registrarUsuarioLocal(
+          nombreCompleto: nombreCompleto,
+          correo: correo,
+          contrasenaPlana: contrasena,
+          boleta: boleta,
+          rol: rol,
+          preguntaSeguridad: preguntaSeguridad,
+          respuestaSeguridad: respuestaSeguridad,
+        );
+        await _local.guardarSesionYToken(creado);
+        return creado.aEntidad();
+      } on Exception catch (error) {
+        throw mapearAFailure(error);
+      }
+    }
+  }
+
+  @override
+  Future<String> obtenerPreguntaSeguridad(String correo) async {
+    try {
+      return await _local.obtenerPreguntaSeguridadLocal(correo);
+    } on Exception catch (error) {
+      throw mapearAFailure(error);
+    }
+  }
+
+  @override
+  Future<void> recuperarContrasena({
+    required String correo,
+    required String respuestaSeguridad,
+    required String nuevaContrasena,
+  }) async {
+    try {
+      await _remoto.recuperarContrasena(
+        correo: correo,
+        respuestaSeguridad: respuestaSeguridad,
+        nuevaContrasena: nuevaContrasena,
+      );
+    } on CredencialesInvalidasException catch (error) {
+      throw mapearAFailure(error);
+    } on Exception {
+      // Sin backend disponible: aplica la recuperación local verificando el hash.
+    }
+
+    try {
+      await _local.recuperarContrasenaLocal(
+        correo: correo,
+        respuestaSeguridad: respuestaSeguridad,
+        nuevaContrasena: nuevaContrasena,
+      );
+    } on Exception catch (error) {
+      throw mapearAFailure(error);
+    }
+  }
+
+  @override
+  Future<Usuario> actualizarPerfil({
+    required String nombreCompleto,
+    required String correo,
+    String boleta = '',
+    String? avatarPath,
+  }) async {
+    final UsuarioModel? actual = await _local.obtenerSesion();
+    if (actual == null) {
+      throw const CredencialesFailure('Inicia sesión para actualizar tu perfil');
+    }
+
+    try {
+      await _remoto.actualizarPerfil(
+        nombreCompleto: nombreCompleto,
+        correo: correo,
+        boleta: boleta,
+      );
+    } on Exception {
+      // Offline-first: persistimos el cambio localmente aunque no haya backend.
+    }
+
+    try {
+      final UsuarioModel actualizado = await _local.actualizarPerfilLocal(
+        userId: actual.id,
+        nombreCompleto: nombreCompleto,
+        correo: correo,
+        boleta: boleta,
+        avatarPath: avatarPath,
+      );
+      return actualizado.aEntidad();
+    } on Exception catch (error) {
+      throw mapearAFailure(error);
+    }
+  }
+
+  @override
+  Future<void> cambiarContrasena({
+    required String contrasenaActual,
+    required String nuevaContrasena,
+  }) async {
+    final UsuarioModel? actual = await _local.obtenerSesion();
+    if (actual == null) {
+      throw const CredencialesFailure('No hay sesión activa');
+    }
+    try {
+      await _local.cambiarContrasenaLocal(
+        userId: actual.id,
+        contrasenaActual: contrasenaActual,
+        nuevaContrasena: nuevaContrasena,
+      );
     } on Exception catch (error) {
       throw mapearAFailure(error);
     }
@@ -81,6 +223,15 @@ class AuthRepositoryImpl implements AuthRepository {
       return sesion?.aEntidad();
     } on Exception catch (error) {
       throw mapearAFailure(error);
+    }
+  }
+
+  @override
+  Future<bool> existenUsuariosLocales() async {
+    try {
+      return (await _local.contarUsuarios()) > 0;
+    } on Exception {
+      return false;
     }
   }
 }

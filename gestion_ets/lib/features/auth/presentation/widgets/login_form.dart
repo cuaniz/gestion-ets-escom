@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Formulario de **Login seguro** — widget de presentación puro: valida el
-/// formato de los campos y delega la autenticación (incluida la
-/// comparación contra contraseñas encriptadas) en `SesionAuth`.
+/// Formulario de **Login seguro** con validación en tiempo real
+/// (`AutovalidateMode.onUserInteraction`). Delega la autenticación a
+/// `SesionAuth` (contraseñas encriptadas con SHA-256 + sal y sesión JWT).
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key, required this.cargando, required this.onEnviar});
 
@@ -36,20 +36,23 @@ class _LoginFormState extends State<LoginForm> {
   Widget build(BuildContext context) {
     return Form(
       key: _llaveFormulario,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           TextFormField(
             controller: _usuarioCtrl,
             enabled: !widget.cargando,
+            keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             decoration: const InputDecoration(
-              labelText: 'Usuario',
-              prefixIcon: Icon(Icons.person_outline_rounded),
+              labelText: 'Correo electrónico o usuario',
+              hintText: 'nombre@alumno.ipn.mx',
+              prefixIcon: Icon(Icons.alternate_email_rounded),
             ),
             validator: (String? valor) {
               if (valor == null || valor.trim().isEmpty) {
-                return 'Captura tu usuario';
+                return 'Captura tu correo electrónico o usuario';
               }
               return null;
             },
@@ -65,10 +68,14 @@ class _LoginFormState extends State<LoginForm> {
               labelText: 'Contraseña',
               prefixIcon: const Icon(Icons.lock_outline_rounded),
               suffixIcon: IconButton(
-                icon: Icon(_ocultarContrasena
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined),
-                onPressed: () => setState(() => _ocultarContrasena = !_ocultarContrasena),
+                tooltip: _ocultarContrasena ? 'Mostrar contraseña' : 'Ocultar contraseña',
+                icon: Icon(
+                  _ocultarContrasena
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () =>
+                    setState(() => _ocultarContrasena = !_ocultarContrasena),
               ),
             ),
             validator: (String? valor) {
@@ -81,7 +88,7 @@ class _LoginFormState extends State<LoginForm> {
               return null;
             },
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: widget.cargando ? null : _enviar,
             icon: widget.cargando

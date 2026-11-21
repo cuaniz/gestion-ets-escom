@@ -1,97 +1,382 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/exceptions.dart';
+import '../../../../core/local/app_database.dart';
+import '../../../../core/security/jwt_token_service.dart';
+import '../../../../core/security/secure_storage_service.dart';
 import '../../../../core/utils/password_hasher.dart';
+import '../../domain/entities/usuario.dart';
 import '../models/usuario_model.dart';
 
-/// Fuente de datos local de autenticación, respaldada por
-/// `shared_preferences`. Cumple dos propósitos:
-///
-/// 1. Persistir la sesión activa para que el usuario no tenga que volver a
-///    iniciar sesión cada vez que abre la app.
-/// 2. Guardar una copia *encriptada* (`PasswordHasher`) de las últimas
-///    credenciales validadas con éxito, de modo que el Módulo Administrativo
-///    siga siendo accesible aun sin conexión (offline-first).
+/// Abstracción del almacén local de cuentas registradas para desacoplar
+/// `AuthLocalDataSource` de `sqflite` durante pruebas unitarias en VM.
+abstract interface class UsuariosLocalStore {
+  Future<void> insertar(UsuarioModel usuario);
+
+  Future<void> actualizar(UsuarioModel usuario);
+
+  Future<UsuarioModel?> buscarPorIdentificador(String identificador);
+
+  Future<UsuarioModel?> buscarPorId(String id);
+
+  Future<int> contar();
+}
+
+/// Implementación en SQLite (`tabla usuarios`) respaldada por [AppDatabase].
+class SqliteUsuariosStore implements UsuariosLocalStore {
+  const SqliteUsuariosStore(this._baseDatos);
+
+  final AppDatabase _baseDatos;
+
+  @override
+  Future<void> insertar(UsuarioModel usuario) async {
+    final Database db = await _baseDatos.bd;
+    await db.insert(
+      AppConstants.tableUsuarios,
+      usuario.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.abort,
+    );
+  }
+
+  @override
+  Future<void> actualizar(UsuarioModel usuario) async {
+    final Database db = await _baseDatos.bd;
+    await db.update(
+      AppConstants.tableUsuarios,
+      usuario.toMap(),
+      where: 'id = ?',
+      whereArgs: <Object>[usuario.id],
+    );
+  }
+
+  @override
+  Future<UsuarioModel?> buscarPorIdentificador(String identificador) async {
+    final Database db = await _baseDatos.bd;
+    final String limpio = identificador.trim().toLowerCase();
+    final List<Map<String, Object?>> filas = await db.query(
+      AppConstants.tableUsuarios,
+      where: 'LOWER(correo) = ? OR LOWER(nombre_usuario) = ?',
+      whereArgs: <Object>[limpio, limpio],
+      limit: 1,
+    );
+    if (filas.isEmpty) {
+      return null;
+    }
+    return UsuarioModel.fromMap(filas.first);
+  }
+
+  @override
+  Future<UsuarioModel?> buscarPorId(String id) async {
+    final Database db = await _baseDatos.bd;
+    final List<Map<String, Object?>> filas = await db.query(
+      AppConstants.tableUsuarios,
+      where: 'id = ?',
+      whereArgs: <Object>[id],
+      limit: 1,
+    );
+    if (filas.isEmpty) {
+      return null;
+    }
+    return UsuarioModel.fromMap(filas.first);
+  }
+
+  @override
+  Future<int> contar() async {
+    final Database db = await _baseDatos.bd;
+    final List<Map<String, Object?>> resultado = await db.rawQuery(
+      'SELECT COUNT(*) AS total FROM ${AppConstants.tableUsuarios}',
+    );
+    return (resultado.first['total'] as num?)?.toInt() ?? 0;
+  }
+}
+
+/// Implementación en memoria de [UsuariosLocalStore] para pruebas unitarias.
+class InMemoryUsuariosStore implements UsuariosLocalStore {
+  final Map<String, UsuarioModel> _porId = <String, UsuarioModel>{};
+
+  @override
+  Future<void> insertar(UsuarioModel usuario) async {
+    _porId[usuario.id] = usuario;
+  }
+
+  @override
+  Future<void> actualizar(UsuarioModel usuario) async {
+    _porId[usuario.id] = usuario;
+  }
+
+  @override
+  Future<UsuarioModel?> buscarPorIdentificador(String identificador) async {
+    final String limpio = identificador.trim().toLowerCase();
+    for (final UsuarioModel u in _porId.values) {
+      if (u.correo.toLowerCase() == limpio ||
+          u.nombreUsuario.toLowerCase() == limpio) {
+        return u;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<UsuarioModel?> buscarPorId(String id) async => _porId[id];
+
+  @override
+  Future<int> contar() async => _porId.length;
+}
+
+/// Fuente de datos local de autenticación (offline-first y segura):
+/// - Cuentas y hashes (`SHA-256 + sal`) en SQLite ([UsuariosLocalStore]).
+/// - Sesión activa y token **JWT** cifrados mediante [SecureStorageService]
+///   (Android Keystore AES-256-GCM) y [JwtTokenService].
 class AuthLocalDataSource {
-  const AuthLocalDataSource(this._prefs);
+  const AuthLocalDataSource({
+    required UsuariosLocalStore store,
+    required SecureStorageService secureStorage,
+    required JwtTokenService jwtService,
+  })  : _store = store,
+        _secureStorage = secureStorage,
+        _jwtService = jwtService;
 
-  final SharedPreferences _prefs;
+  static const String _llaveSesionActiva = 'sesion_usuario_cifrada';
 
-  static const String _llaveCredencialRespaldo = 'credencial_admin_respaldo';
+  final UsuariosLocalStore _store;
+  final SecureStorageService _secureStorage;
+  final JwtTokenService _jwtService;
 
-  Future<void> guardarSesion(UsuarioModel usuario) async {
+  Future<void> guardarSesionYToken(
+    UsuarioModel usuario, {
+    String? tokenExterno,
+  }) async {
     try {
-      await _prefs.setString(
-        AppConstants.prefSesionUsuario,
+      if (tokenExterno != null && tokenExterno.trim().isNotEmpty) {
+        await _jwtService.guardarTokenExterno(tokenExterno);
+      } else {
+        await _jwtService.emitirTokenLocal(
+          userId: usuario.id,
+          correo: usuario.identificadorVisible,
+          rol: usuario.rol.name,
+        );
+      }
+      await _secureStorage.escribir(
+        _llaveSesionActiva,
         jsonEncode(usuario.toJson()),
       );
     } on Exception {
-      throw const CacheException('No fue posible guardar tu sesión');
+      throw const CacheException('No fue posible guardar tu sesión segura');
     }
   }
 
+  /// Restaura la sesión únicamente si el JWT almacenado sigue vigente.
   Future<UsuarioModel?> obtenerSesion() async {
-    final String? crudo = _prefs.getString(AppConstants.prefSesionUsuario);
-    if (crudo == null) {
+    final String? tokenValido = await _jwtService.obtenerTokenValido();
+    if (tokenValido == null) {
+      await _secureStorage.eliminar(_llaveSesionActiva);
+      return null;
+    }
+
+    final String? crudo = await _secureStorage.leer(_llaveSesionActiva);
+    if (crudo == null || crudo.isEmpty) {
       return null;
     }
     try {
-      return UsuarioModel.fromJson(jsonDecode(crudo) as Map<String, dynamic>);
+      final UsuarioModel sesion = UsuarioModel.fromJson(
+        jsonDecode(crudo) as Map<String, dynamic>,
+      );
+      final UsuarioModel? enBd = await _store.buscarPorId(sesion.id);
+      return enBd ?? sesion;
     } on FormatException {
-      throw const CacheException('La sesión guardada está dañada');
+      await cerrarSesion();
+      return null;
     }
   }
 
   Future<void> cerrarSesion() async {
-    await _prefs.remove(AppConstants.prefSesionUsuario);
+    await _jwtService.revocarToken();
+    await _secureStorage.eliminar(_llaveSesionActiva);
   }
 
-  /// Guarda el perfil del usuario + hash de la contraseña validada con éxito,
-  /// para permitir el acceso sin conexión (incluida la cuenta administrativa
-  /// local del modo demo).
-  Future<void> respaldarCredencial(UsuarioModel usuario, String contrasenaPlana) async {
-    final Map<String, dynamic> respaldo = <String, dynamic>{
-      'nombreUsuario': usuario.nombreUsuario,
-      'contrasenaEncriptada': PasswordHasher.encriptar(contrasenaPlana),
-      'perfil': usuario.toJson(),
-    };
-    await _prefs.setString(_llaveCredencialRespaldo, jsonEncode(respaldo));
+  /// Registra una nueva cuenta en SQLite con contraseña y respuesta de
+  /// seguridad encriptadas con sal aleatoria (`PasswordHasher`).
+  Future<UsuarioModel> registrarUsuarioLocal({
+    required String nombreCompleto,
+    required String correo,
+    required String contrasenaPlana,
+    String boleta = '',
+    RolUsuario rol = RolUsuario.estudiante,
+    required String preguntaSeguridad,
+    required String respuestaSeguridad,
+  }) async {
+    final String correoNorm = correo.trim().toLowerCase();
+    final UsuarioModel? existente =
+        await _store.buscarPorIdentificador(correoNorm);
+    if (existente != null) {
+      throw const ServerException('Ya existe una cuenta registrada con ese correo');
+    }
+
+    final String alias = correoNorm.contains('@')
+        ? correoNorm.split('@').first
+        : correoNorm;
+    final UsuarioModel nuevo = UsuarioModel(
+      id: 'usr-${DateTime.now().microsecondsSinceEpoch}',
+      correo: correoNorm,
+      nombreUsuario: alias,
+      nombreCompleto: nombreCompleto.trim(),
+      boleta: boleta.trim(),
+      rol: rol,
+      preguntaSeguridad: preguntaSeguridad.trim(),
+      contrasenaEncriptada: PasswordHasher.encriptar(contrasenaPlana),
+      respuestaSeguridadHash:
+          PasswordHasher.encriptar(respuestaSeguridad.trim().toLowerCase()),
+      creadoEn: DateTime.now().toUtc().toIso8601String(),
+    );
+    await _store.insertar(nuevo);
+    return nuevo;
   }
 
-  /// Valida contra la copia encriptada guardada localmente (sin conexión).
-  Future<bool> validarCredencialRespaldo(String nombreUsuario, String contrasenaPlana) async {
-    final String? crudo = _prefs.getString(_llaveCredencialRespaldo);
-    if (crudo == null) {
-      return false;
+  /// Guarda/actualiza en SQLite una cuenta validada por backend para permitir
+  /// continuidad offline con su hash seguro.
+  Future<void> respaldarUsuarioRemoto(
+    UsuarioModel usuario,
+    String contrasenaPlana,
+  ) async {
+    final UsuarioModel conHash = usuario.copyWith(
+      contrasenaEncriptada: PasswordHasher.encriptar(contrasenaPlana),
+    );
+    final UsuarioModel? existente = await _store.buscarPorId(usuario.id) ??
+        await _store.buscarPorIdentificador(usuario.identificadorVisible);
+    if (existente == null) {
+      await _store.insertar(conHash);
+    } else {
+      await _store.actualizar(
+        conHash.copyWith(
+          id: existente.id,
+          avatarPath: usuario.avatarPath.isNotEmpty
+              ? usuario.avatarPath
+              : existente.avatarPath,
+          preguntaSeguridad: usuario.preguntaSeguridad.isNotEmpty
+              ? usuario.preguntaSeguridad
+              : existente.preguntaSeguridad,
+          respuestaSeguridadHash: existente.respuestaSeguridadHash,
+        ),
+      );
     }
-    final Map<String, dynamic> respaldo = jsonDecode(crudo) as Map<String, dynamic>;
-    if (respaldo['nombreUsuario'] != nombreUsuario) {
-      return false;
+  }
+
+  /// Valida correo/usuario y contraseña contra el hash guardado en SQLite.
+  Future<UsuarioModel?> validarCredencialesLocales(
+    String identificador,
+    String contrasenaPlana,
+  ) async {
+    final UsuarioModel? usuario =
+        await _store.buscarPorIdentificador(identificador);
+    if (usuario == null || usuario.contrasenaEncriptada.isEmpty) {
+      return null;
     }
-    return PasswordHasher.verificar(
+    final bool ok = PasswordHasher.verificar(
       contrasenaPlana,
-      respaldo['contrasenaEncriptada'] as String,
+      usuario.contrasenaEncriptada,
+    );
+    return ok ? usuario : null;
+  }
+
+  Future<String> obtenerPreguntaSeguridadLocal(String correo) async {
+    final UsuarioModel? usuario = await _store.buscarPorIdentificador(correo);
+    if (usuario == null) {
+      throw const NotFoundException('No encontramos una cuenta con ese correo');
+    }
+    if (usuario.preguntaSeguridad.trim().isEmpty) {
+      throw const ServerException(
+        'Esta cuenta no tiene configurada una pregunta de seguridad',
+      );
+    }
+    return usuario.preguntaSeguridad;
+  }
+
+  Future<void> recuperarContrasenaLocal({
+    required String correo,
+    required String respuestaSeguridad,
+    required String nuevaContrasena,
+  }) async {
+    final UsuarioModel? usuario = await _store.buscarPorIdentificador(correo);
+    if (usuario == null) {
+      throw const NotFoundException('No encontramos una cuenta con ese correo');
+    }
+    final bool coincide = PasswordHasher.verificar(
+      respuestaSeguridad.trim().toLowerCase(),
+      usuario.respuestaSeguridadHash,
+    );
+    if (!coincide) {
+      throw const CredencialesInvalidasException(
+        'La respuesta de seguridad no coincide',
+      );
+    }
+    final UsuarioModel actualizado = usuario.copyWith(
+      contrasenaEncriptada: PasswordHasher.encriptar(nuevaContrasena),
+    );
+    await _store.actualizar(actualizado);
+    await _jwtService.revocarToken();
+  }
+
+  Future<void> cambiarContrasenaLocal({
+    required String userId,
+    required String contrasenaActual,
+    required String nuevaContrasena,
+  }) async {
+    final UsuarioModel? usuario = await _store.buscarPorId(userId);
+    if (usuario == null) {
+      throw const NotFoundException('No se encontró tu cuenta local');
+    }
+    final bool ok = PasswordHasher.verificar(
+      contrasenaActual,
+      usuario.contrasenaEncriptada,
+    );
+    if (!ok) {
+      throw const CredencialesInvalidasException(
+        'La contraseña actual es incorrecta',
+      );
+    }
+    await _store.actualizar(
+      usuario.copyWith(
+        contrasenaEncriptada: PasswordHasher.encriptar(nuevaContrasena),
+      ),
     );
   }
 
-  /// Recupera el perfil asociado a la credencial de respaldo (sin conexión).
-  Future<UsuarioModel?> obtenerPerfilRespaldo() async {
-    final String? crudo = _prefs.getString(_llaveCredencialRespaldo);
-    if (crudo == null) {
-      return null;
+  Future<UsuarioModel> actualizarPerfilLocal({
+    required String userId,
+    required String nombreCompleto,
+    required String correo,
+    String boleta = '',
+    String? avatarPath,
+  }) async {
+    final UsuarioModel? actual = await _store.buscarPorId(userId);
+    if (actual == null) {
+      throw const NotFoundException('No se encontró tu cuenta');
     }
-    try {
-      final Map<String, dynamic> respaldo = jsonDecode(crudo) as Map<String, dynamic>;
-      final Object? perfil = respaldo['perfil'];
-      if (perfil is Map<String, dynamic>) {
-        return UsuarioModel.fromJson(perfil);
+    final String correoNorm = correo.trim().toLowerCase();
+    if (correoNorm != actual.correo.toLowerCase()) {
+      final UsuarioModel? ocupado =
+          await _store.buscarPorIdentificador(correoNorm);
+      if (ocupado != null && ocupado.id != actual.id) {
+        throw const ServerException('Ese correo ya está en uso por otra cuenta');
       }
-      return null;
-    } on FormatException {
-      return null;
     }
+
+    final UsuarioModel actualizado = actual.copyWith(
+      nombreCompleto: nombreCompleto.trim(),
+      correo: correoNorm,
+      boleta: boleta.trim(),
+      avatarPath: avatarPath ?? actual.avatarPath,
+    );
+    await _store.actualizar(actualizado);
+    await _secureStorage.escribir(
+      _llaveSesionActiva,
+      jsonEncode(actualizado.toJson()),
+    );
+    return actualizado;
   }
+
+  Future<int> contarUsuarios() => _store.contar();
 }
