@@ -1,0 +1,130 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/di/injection_container.dart';
+import '../../data/ets_proceso_local_datasource.dart';
+import '../../domain/entities/ets_proceso_models.dart';
+
+EtsProcesoLocalDataSource get _local => sl<EtsProcesoLocalDataSource>();
+
+/// Convocatoria vigente de ETS en ESCOM-IPN (editable desde el módulo admin).
+final NotifierProvider<ConvocatoriaEtsNotifier, ConvocatoriaEts>
+    convocatoriaEtsProvider =
+    NotifierProvider<ConvocatoriaEtsNotifier, ConvocatoriaEts>(
+  ConvocatoriaEtsNotifier.new,
+);
+
+class ConvocatoriaEtsNotifier extends Notifier<ConvocatoriaEts> {
+  @override
+  ConvocatoriaEts build() => _local.leerConvocatoria();
+
+  Future<void> actualizar(ConvocatoriaEts nueva) async {
+    state = nueva;
+    await _local.guardarConvocatoria(nueva);
+  }
+
+  Future<void> restablecer() async {
+    state = ConvocatoriaEts.porDefecto();
+    await _local.restablecerConvocatoria();
+  }
+}
+
+/// Checklist interactivo de los 5 pasos oficiales para tramitar un ETS del IPN.
+final NotifierProvider<ChecklistEtsNotifier, Map<String, bool>>
+    checklistEtsProvider =
+    NotifierProvider<ChecklistEtsNotifier, Map<String, bool>>(
+  ChecklistEtsNotifier.new,
+);
+
+class ChecklistEtsNotifier extends Notifier<Map<String, bool>> {
+  @override
+  Map<String, bool> build() => _local.leerChecklist();
+
+  Future<void> alternar(String pasoId) async {
+    final Map<String, bool> nuevo = Map<String, bool>.of(state);
+    nuevo[pasoId] = !(nuevo[pasoId] ?? false);
+    state = nuevo;
+    await _local.guardarChecklist(nuevo);
+  }
+
+  Future<void> reiniciar() async {
+    final Map<String, bool> limpio = <String, bool>{
+      for (final PasoChecklistInfo paso in ChecklistOficialEts.pasos) paso.id: false,
+    };
+    state = limpio;
+    await _local.guardarChecklist(limpio);
+  }
+}
+
+/// Seguimiento individual por examen agregado (paso del trámite, comprobante
+/// impreso, folio SAES y calificación obtenida).
+final NotifierProvider<SeguimientoEtsNotifier, Map<String, SeguimientoExamen>>
+    seguimientoEtsProvider =
+    NotifierProvider<SeguimientoEtsNotifier, Map<String, SeguimientoExamen>>(
+  SeguimientoEtsNotifier.new,
+);
+
+class SeguimientoEtsNotifier extends Notifier<Map<String, SeguimientoExamen>> {
+  @override
+  Map<String, SeguimientoExamen> build() => _local.leerSeguimientos();
+
+  SeguimientoExamen paraExamen(String examenId) =>
+      state[examenId] ?? SeguimientoExamen(examenId: examenId);
+
+  Future<void> guardar(SeguimientoExamen seguimiento) async {
+    final Map<String, SeguimientoExamen> nuevo =
+        Map<String, SeguimientoExamen>.of(state);
+    nuevo[seguimiento.examenId] = seguimiento;
+    state = nuevo;
+    await _local.guardarSeguimientos(nuevo);
+  }
+
+  Future<void> eliminar(String examenId) async {
+    if (!state.containsKey(examenId)) {
+      return;
+    }
+    final Map<String, SeguimientoExamen> nuevo =
+        Map<String, SeguimientoExamen>.of(state)..remove(examenId);
+    state = nuevo;
+    await _local.guardarSeguimientos(nuevo);
+  }
+
+  Future<void> limpiarTodo() async {
+    state = <String, SeguimientoExamen>{};
+    await _local.guardarSeguimientos(state);
+  }
+}
+
+/// Datos opcionales del estudiante (nombre y boleta de 10 dígitos).
+final NotifierProvider<PerfilAlumnoNotifier, PerfilAlumnoEts>
+    perfilAlumnoProvider =
+    NotifierProvider<PerfilAlumnoNotifier, PerfilAlumnoEts>(
+  PerfilAlumnoNotifier.new,
+);
+
+class PerfilAlumnoNotifier extends Notifier<PerfilAlumnoEts> {
+  @override
+  PerfilAlumnoEts build() => _local.leerPerfilAlumno();
+
+  Future<void> guardar(PerfilAlumnoEts perfil) async {
+    state = perfil;
+    await _local.guardarPerfilAlumno(perfil);
+  }
+}
+
+/// Preferencia de cuántas horas antes del ETS programar el recordatorio local.
+final NotifierProvider<AnticipacionRecordatorioNotifier, int>
+    anticipacionRecordatorioProvider =
+    NotifierProvider<AnticipacionRecordatorioNotifier, int>(
+  AnticipacionRecordatorioNotifier.new,
+);
+
+class AnticipacionRecordatorioNotifier extends Notifier<int> {
+  @override
+  int build() => _local.leerAnticipacionHoras();
+
+  Future<void> seleccionarHoras(int horas) async {
+    state = horas;
+    await _local.guardarAnticipacionHoras(horas);
+  }
+}
+
