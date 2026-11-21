@@ -104,6 +104,7 @@ class _ExamenFormScreenState extends ConsumerState<ExamenFormScreen> {
 
     return Form(
       key: _llaveFormulario,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[

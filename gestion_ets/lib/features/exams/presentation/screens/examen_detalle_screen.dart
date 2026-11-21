@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -5,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/media/media_picker_service.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/utils/launcher_helper.dart';
 import '../../../../core/widgets/error_view.dart';
@@ -70,6 +73,7 @@ class _Contenido extends ConsumerWidget {
     final bool esEnCalendario =
         enCalendario.valueOrNull?.contains(examen.id) ?? false;
     final int anticipacionHoras = ref.watch(anticipacionRecordatorioProvider);
+    final bool notificacionesActivas = ref.watch(notificacionesActivasProvider);
     final ConvocatoriaEts convocatoria = ref.watch(convocatoriaEtsProvider);
     final Map<String, SeguimientoExamen> seguimientos =
         ref.watch(seguimientoEtsProvider);
@@ -203,6 +207,7 @@ class _Contenido extends ConsumerWidget {
           ref,
           esEnCalendario,
           anticipacionHoras,
+          notificacionesActivas,
           urlMapaSalon,
           convocatoria,
         ),
@@ -246,6 +251,7 @@ class _Contenido extends ConsumerWidget {
     WidgetRef ref,
     bool esEnCalendario,
     int anticipacionHoras,
+    bool notificacionesActivas,
     String? urlMapaSalon,
     ConvocatoriaEts convocatoria,
   ) {
@@ -283,7 +289,7 @@ class _Contenido extends ConsumerWidget {
                       await ref
                           .read(anticipacionRecordatorioProvider.notifier)
                           .seleccionarHoras(h);
-                      if (esEnCalendario) {
+                      if (esEnCalendario && notificacionesActivas) {
                         await ref
                             .read(recordatorioExamenProvider.notifier)
                             .activar(examen, anticipacion: Duration(hours: h));
@@ -307,8 +313,12 @@ class _Contenido extends ConsumerWidget {
               )
             else
               FilledButton.icon(
-                onPressed: () =>
-                    _agregarAlCalendario(context, ref, anticipacionHoras),
+                onPressed: () => _agregarAlCalendario(
+                  context,
+                  ref,
+                  anticipacionHoras,
+                  notificacionesActivas,
+                ),
                 icon: const Icon(Icons.event_available_outlined),
                 label: const Text('Agregar a Mis ETS y recordarme'),
               ),
@@ -431,6 +441,172 @@ class _Contenido extends ConsumerWidget {
                       ),
                 ),
             ],
+            const Divider(height: 20),
+            _seccionFotoComprobante(context, ref, seguimiento),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _seccionFotoComprobante(
+    BuildContext context,
+    WidgetRef ref,
+    SeguimientoExamen seguimiento,
+  ) {
+    final ColorScheme esquema = Theme.of(context).colorScheme;
+    final bool tieneFoto = seguimiento.comprobanteFotoPath.isNotEmpty &&
+        File(seguimiento.comprobanteFotoPath).existsSync();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Icon(Icons.receipt_long_outlined, size: 18, color: esquema.primary),
+            const SizedBox(width: 8),
+            Text(
+              'Evidencia de pago / comprobante SAES',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (tieneFoto) ...<Widget>[
+          GestureDetector(
+            onTap: () => _verComprobanteCompleto(
+              context,
+              seguimiento.comprobanteFotoPath,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(
+                File(seguimiento.comprobanteFotoPath),
+                height: 150,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ] else
+          Text(
+            'Toma una foto de tu voucher bancario o comprobante SAES para '
+            'tenerlo a la mano el día del examen.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: esquema.onSurfaceVariant,
+                ),
+          ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            OutlinedButton.icon(
+              onPressed: () => _adjuntarFotoComprobante(
+                context,
+                ref,
+                seguimiento,
+                OrigenImagen.camara,
+              ),
+              icon: const Icon(Icons.photo_camera_outlined, size: 18),
+              label: Text(tieneFoto ? 'Tomar otra' : 'Cámara'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _adjuntarFotoComprobante(
+                context,
+                ref,
+                seguimiento,
+                OrigenImagen.galeria,
+              ),
+              icon: const Icon(Icons.photo_library_outlined, size: 18),
+              label: const Text('Galería'),
+            ),
+            if (tieneFoto)
+              TextButton.icon(
+                onPressed: () => _quitarFotoComprobante(context, ref, seguimiento),
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: esquema.error,
+                ),
+                label: Text(
+                  'Quitar',
+                  style: TextStyle(color: esquema.error),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _adjuntarFotoComprobante(
+    BuildContext context,
+    WidgetRef ref,
+    SeguimientoExamen seguimiento,
+    OrigenImagen origen,
+  ) async {
+    try {
+      final String? ruta = await sl<MediaPickerService>().seleccionarImagen(
+        origen,
+        subcarpeta: 'comprobantes',
+      );
+      if (ruta == null || !context.mounted) {
+        return;
+      }
+      final String anterior = seguimiento.comprobanteFotoPath;
+      await ref.read(seguimientoEtsProvider.notifier).guardar(
+            seguimiento.copyWith(comprobanteFotoPath: ruta),
+          );
+      if (anterior.isNotEmpty && anterior != ruta) {
+        await sl<MediaPickerService>().eliminarArchivoLocal(anterior);
+      }
+      if (context.mounted) {
+        _mostrarAviso(context, 'Comprobante guardado en el seguimiento del ETS');
+      }
+    } on Failure catch (f) {
+      if (context.mounted) {
+        mostrarErrorEnSnackbar(context, f);
+      }
+    }
+  }
+
+  Future<void> _quitarFotoComprobante(
+    BuildContext context,
+    WidgetRef ref,
+    SeguimientoExamen seguimiento,
+  ) async {
+    final String anterior = seguimiento.comprobanteFotoPath;
+    await ref.read(seguimientoEtsProvider.notifier).guardar(
+          seguimiento.copyWith(comprobanteFotoPath: ''),
+        );
+    await sl<MediaPickerService>().eliminarArchivoLocal(anterior);
+    if (context.mounted) {
+      _mostrarAviso(context, 'Foto del comprobante eliminada');
+    }
+  }
+
+  Future<void> _verComprobanteCompleto(BuildContext context, String ruta) {
+    return showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          children: <Widget>[
+            InteractiveViewer(
+              child: Image.file(File(ruta), fit: BoxFit.contain),
+            ),
+            Positioned(
+              right: 8,
+              top: 8,
+              child: IconButton.filledTonal(
+                onPressed: () => Navigator.of(ctx).pop(),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ),
           ],
         ),
       ),
@@ -497,6 +673,7 @@ class _Contenido extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     int anticipacionHoras,
+    bool notificacionesActivas,
   ) async {
     final List<Examen> agregados =
         await ref.read(examenesEnCalendarioProvider.future);
@@ -547,13 +724,15 @@ class _Contenido extends ConsumerWidget {
       telefono = ResultadoCalendario.error;
     }
 
-    bool recordatorioOk;
-    try {
-      recordatorioOk = await ref
-          .read(recordatorioExamenProvider.notifier)
-          .activar(examen, anticipacion: Duration(hours: anticipacionHoras));
-    } on Exception {
-      recordatorioOk = false;
+    bool recordatorioOk = false;
+    if (notificacionesActivas) {
+      try {
+        recordatorioOk = await ref
+            .read(recordatorioExamenProvider.notifier)
+            .activar(examen, anticipacion: Duration(hours: anticipacionHoras));
+      } on Exception {
+        recordatorioOk = false;
+      }
     }
 
     if (!context.mounted) {
@@ -721,6 +900,7 @@ class _DialogoControlSeguimientoState
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[

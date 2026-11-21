@@ -560,6 +560,7 @@ class _DialogoPerfilAlumnoState extends State<_DialogoPerfilAlumno> {
       title: const Text('Datos del estudiante (IPN)'),
       content: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
@@ -605,7 +606,7 @@ class _DialogoPerfilAlumnoState extends State<_DialogoPerfilAlumno> {
           onPressed: () {
             if (_formKey.currentState?.validate() ?? false) {
               Navigator.of(context).pop(
-                PerfilAlumnoEts(
+                widget.actual.copyWith(
                   nombre: _nombreCtrl.text.trim(),
                   boleta: _boletaCtrl.text.trim(),
                 ),

@@ -175,6 +175,7 @@ class _FormularioCarreraState extends ConsumerState<_FormularioCarrera> {
       title: Text(_esEdicion ? 'Editar carrera' : 'Nueva carrera'),
       content: Form(
         key: _llave,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
@@ -377,6 +378,7 @@ class _FormularioSalonState extends ConsumerState<_FormularioSalon> {
       title: Text(_esEdicion ? 'Editar salón' : 'Nuevo salón'),
       content: Form(
         key: _llave,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
