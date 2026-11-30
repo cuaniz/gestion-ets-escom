@@ -34,14 +34,14 @@ void main() {
     }
   });
 
-  test('todos los ETS caen en la semana oficial (lun 6 – vie 10 de julio 2026)', () {
-    final DateTime inicio = DateTime(2026, 7, 6);
-    final DateTime fin = DateTime(2026, 7, 10, 23, 59, 59);
+  test('todos los ETS caen en la semana oficial (lun 11 – vie 15 de enero 2027)', () {
+    final DateTime inicio = DateTime(2027, 1, 11);
+    final DateTime fin = DateTime(2027, 1, 15, 23, 59, 59);
     for (final ExamenModel e in examenes) {
       expect(e.fecha.isBefore(inicio), isFalse,
-          reason: '${e.unidadAprendizaje} se programó antes del 6 de julio: ${e.fecha}');
+          reason: '${e.unidadAprendizaje} se programó antes del 11 de enero: ${e.fecha}');
       expect(e.fecha.isAfter(fin), isFalse,
-          reason: '${e.unidadAprendizaje} se programó después del 10 de julio: ${e.fecha}');
+          reason: '${e.unidadAprendizaje} se programó después del 15 de enero: ${e.fecha}');
       expect(e.fecha.weekday, lessThanOrEqualTo(DateTime.friday),
           reason: '${e.unidadAprendizaje} cayó en fin de semana: ${e.fecha}');
     }

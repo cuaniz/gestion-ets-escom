@@ -37,7 +37,7 @@ class SembradorDatos {
 
     await _catalogoLocal.reemplazarCarreras(DatosSemillaEscom.carreras);
     await _catalogoLocal.reemplazarSalones(DatosSemillaEscom.salones);
-    // La oferta real (jul 6–10) más un ETS de prueba para mañana, útil para
+    // La oferta real (ene 11–15 de 2027) más un ETS de prueba para mañana, útil para
     // demostrar el recordatorio: su aviso (24 h antes) cae unos minutos después
     // de instalar. Va aquí y no en `generarExamenes()` para no afectar las
     // pruebas, que validan la semana oficial.
@@ -87,12 +87,13 @@ class SembradorDatos {
   static const List<int> _horasMatutino = <int>[7, 9, 11]; // 7-9, 9-11, 11-13
   static const List<int> _horasVespertino = <int>[14, 16, 18]; // 14-16, 16-18, 18-20
 
-  /// Semana oficial de ETS: 5 días hábiles desde el lunes 6 de julio de 2026
-  /// (lun 6 – vie 10). La oferta nunca se programa fuera de este rango.
-  static final DateTime _inicioEts = DateTime(2026, 7, 6);
+  /// Semana oficial de ETS según el Calendario Académico IPN 2026-2027
+  /// (modalidad escolarizada): 5 días hábiles desde el lunes 11 de enero de
+  /// 2027 (lun 11 – vie 15). La oferta nunca se programa fuera de este rango.
+  static final DateTime _inicioEts = DateTime(2027, 1, 11);
   static const int _diasEts = 5;
 
-  /// Genera los ETS de la semana oficial (lun 6 – vie 10 de julio de 2026),
+  /// Genera los ETS de la semana oficial (lun 11 – vie 15 de enero de 2027),
   /// asignando a cada materia el **laboratorio o aula que le corresponde según
   /// su área** y **evitando traslapes**: en un mismo salón, día y hora no se
   /// aplican dos exámenes. Cada materia se ofrece en ambos turnos (matutino y
@@ -124,7 +125,7 @@ class SembradorDatos {
       }
     }
 
-    // 2) La semana oficial de ETS son 5 días hábiles desde el 6 de julio.
+    // 2) La semana oficial de ETS son 5 días hábiles desde el 11 de enero.
     final Map<AreaEts, List<SalonModel>> pools = DatosSemillaEscom.salonesPorArea;
     final List<DateTime> fechas = _diasHabiles(_inicioEts, _diasEts);
     final int bloquesPorTurno = _horasMatutino.length;

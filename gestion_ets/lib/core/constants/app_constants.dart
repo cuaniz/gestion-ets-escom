@@ -52,7 +52,7 @@ class AppConstants {
   static const String prefNotificacionesActivas = 'preferencia_notificaciones_activas';
 
   // --- Datos semilla ESCOM (planes de estudio 2020) ---
-  static const String versionSemilla = 'escom-2020-v14';
+  static const String versionSemilla = 'escom-2020-v15';
 
   // --- Notificaciones locales ---
   static const String canalRecordatoriosId = 'recordatorios_ets';

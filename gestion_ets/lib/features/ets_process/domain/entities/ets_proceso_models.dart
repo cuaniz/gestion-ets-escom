@@ -16,6 +16,10 @@ class ConvocatoriaEts {
     required this.correoGestionEscolar,
   });
 
+  /// Valores por defecto tomados del Calendario Académico IPN 2026-2027
+  /// (modalidad escolarizada): inscripción a ETS el 6 y 7 de enero de 2027 y
+  /// evaluación a título de suficiencia del 11 al 15 de enero de 2027.
+  /// (El siguiente periodo es: inscripción 24–25 jun y aplicación 5–9 jul 2027.)
   factory ConvocatoriaEts.porDefecto() {
     return const ConvocatoriaEts(
       periodo: 'ETS Ordinario 2027-1',
