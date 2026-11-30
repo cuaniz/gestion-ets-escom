@@ -762,7 +762,7 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
     );
     if (confirmar ?? false) {
       await ref.read(sesionAuthProvider.notifier).cerrarSesion();
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context)
           ..clearSnackBars()
           ..showSnackBar(

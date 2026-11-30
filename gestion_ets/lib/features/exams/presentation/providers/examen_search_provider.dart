@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/error/failures.dart';
 import '../../domain/entities/examen.dart';
 import '../../domain/repositories/examen_repository.dart';
 import '../../domain/usecases/buscar_examenes_usecase.dart';
@@ -43,23 +44,39 @@ class FiltrosBusqueda extends _$FiltrosBusqueda {
   void limpiar() => state = const FiltrosExamen();
 }
 
-/// Resultados de la búsqueda: se recalculan automáticamente cada vez que
-/// cambian los filtros (`ref.watch`), combinando backend remoto y caché
-/// local de forma transparente gracias al repositorio offline-first.
+/// Sincronización con el backend (sube pendientes y descarga la oferta).
+/// Se ejecuta una sola vez mientras la app está abierta y se repite solo al
+/// invalidarla (jalar para refrescar). Devuelve la hora de la última
+/// sincronización exitosa o `null` si no hubo conexión.
+final FutureProvider<DateTime?> sincronizacionExamenesProvider =
+    FutureProvider<DateTime?>((Ref ref) async {
+  try {
+    await sl<ExamenRepository>().sincronizar();
+    return DateTime.now();
+  } on Failure {
+    return null;
+  }
+});
+
+/// Resultados de la búsqueda: se recalculan cada vez que cambian los filtros
+/// consultando **solo la caché local** (rápido y sin red). Cuando termina la
+/// sincronización en segundo plano se vuelven a calcular con los datos nuevos.
 @riverpod
 class ResultadosBusqueda extends _$ResultadosBusqueda {
   BuscarExamenesUseCase get _buscar => sl<BuscarExamenesUseCase>();
 
   @override
   FutureOr<List<Examen>> build() {
+    // Al terminar la sincronización este provider se reconstruye solo.
+    ref.watch(sincronizacionExamenesProvider);
     final FiltrosExamen filtros = ref.watch(filtrosBusquedaProvider);
     return _buscar.ejecutar(filtros);
   }
 
+  /// Jalar para refrescar: fuerza una nueva sincronización con el backend.
   Future<void> actualizar() async {
-    final FiltrosExamen filtros = ref.read(filtrosBusquedaProvider);
-    state = const AsyncValue<List<Examen>>.loading();
-    state = await AsyncValue.guard(() => _buscar.ejecutar(filtros));
+    ref.invalidate(sincronizacionExamenesProvider);
+    await ref.read(sincronizacionExamenesProvider.future);
   }
 }
 

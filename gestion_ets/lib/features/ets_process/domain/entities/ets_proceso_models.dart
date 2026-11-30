@@ -18,10 +18,10 @@ class ConvocatoriaEts {
 
   factory ConvocatoriaEts.porDefecto() {
     return const ConvocatoriaEts(
-      periodo: 'ETS Ordinario 2026-2',
-      fechasRegistroSaes: '29 jun – 2 jul 2026',
-      fechasPagoValidacion: '29 jun – 3 jul 2026',
-      fechasAplicacion: '6 – 10 jul 2026',
+      periodo: 'ETS Ordinario 2027-1',
+      fechasRegistroSaes: '06 – 07 ene 2027',
+      fechasPagoValidacion: '06 – 07 ene 2027',
+      fechasAplicacion: '11 – 15 ene 2027',
       costoPorExamen: AppConstants.costoEtsPorDefecto,
       cuentaPagoInfo:
           'Realiza un solo pago compactado por el total de tus ETS en la cuenta '

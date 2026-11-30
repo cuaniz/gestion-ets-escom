@@ -214,6 +214,13 @@ class AuthLocalDataSource {
     if (existente != null) {
       throw const ServerException('Ya existe una cuenta registrada con ese correo');
     }
+    // Solo la primera cuenta del dispositivo puede ser administrativa
+    // (arranque inicial). Después, toda cuenta nueva es de estudiante.
+    if (rol.esAdministrativo && await _store.contar() > 0) {
+      throw const CredencialesInvalidasException(
+        'Solo la primera cuenta del dispositivo puede ser administrativa',
+      );
+    }
 
     final String alias = correoNorm.contains('@')
         ? correoNorm.split('@').first

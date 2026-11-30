@@ -7,10 +7,14 @@ import '../datasources/examen_local_datasource.dart';
 import '../datasources/examen_remote_datasource.dart';
 import '../models/examen_model.dart';
 
-/// Implementación *offline-first* de [ExamenRepository]: intenta resolver
-/// contra el backend remoto y refresca la caché local; si la red falla
-/// (sin conexión, timeout, error de servidor) recurre a sqflite para que la
-/// app siga siendo utilizable.
+/// Implementación *offline-first* de [ExamenRepository].
+///
+/// - Las consultas (`buscarExamenes`, `obtenerPorId`) leen siempre de sqflite.
+/// - Altas, cambios y bajas van primero al backend; solo si el backend **no
+///   está disponible** (ver [esFallaDeConexion]) se guardan localmente como
+///   pendientes. Un rechazo del servidor se propaga como [Failure].
+/// - [sincronizar] sube primero los pendientes y después descarga la oferta,
+///   sin borrar los cambios que siguen en cola.
 class ExamenRepositoryImpl implements ExamenRepository {
   const ExamenRepositoryImpl({
     required ExamenRemoteDataSource remoto,
@@ -24,11 +28,6 @@ class ExamenRepositoryImpl implements ExamenRepository {
   @override
   Future<List<Examen>> buscarExamenes(FiltrosExamen filtros) async {
     try {
-      await sincronizar();
-    } on Failure {
-      // Sin conexión o backend caído: se continúa con la caché local.
-    }
-    try {
       return await _local.buscar(filtros);
     } on Exception catch (error) {
       throw mapearAFailure(error);
@@ -38,15 +37,14 @@ class ExamenRepositoryImpl implements ExamenRepository {
   @override
   Future<List<Examen>> obtenerTodos() async {
     try {
-      final List<ExamenModel> remotos = await _remoto.obtenerExamenes();
-      await _local.reemplazarTodo(remotos);
-      return remotos;
-    } on Exception {
-      try {
-        return await _local.obtenerTodos();
-      } on Exception catch (error) {
-        throw mapearAFailure(error);
-      }
+      await sincronizar();
+    } on Failure {
+      // Sin conexión o backend caído: se continúa con la caché local.
+    }
+    try {
+      return await _local.obtenerTodos();
+    } on Exception catch (error) {
+      throw mapearAFailure(error);
     }
   }
 
@@ -70,9 +68,11 @@ class ExamenRepositoryImpl implements ExamenRepository {
       final ExamenModel creado = await _remoto.crear(modelo);
       await _local.guardarUno(creado);
       return creado;
-    } on Exception {
-      // Sin backend disponible: se persiste localmente (modo demo offline).
-      return _persistirLocal(modelo);
+    } on Exception catch (error) {
+      if (!esFallaDeConexion(error)) {
+        throw mapearAFailure(error);
+      }
+      return _guardarPendiente(modelo);
     }
   }
 
@@ -83,28 +83,38 @@ class ExamenRepositoryImpl implements ExamenRepository {
       final ExamenModel actualizado = await _remoto.actualizar(modelo);
       await _local.guardarUno(actualizado);
       return actualizado;
-    } on Exception {
-      return _persistirLocal(modelo);
+    } on Exception catch (error) {
+      if (!esFallaDeConexion(error)) {
+        throw mapearAFailure(error);
+      }
+      return _guardarPendiente(modelo);
     }
   }
 
   @override
   Future<void> eliminar(String id) async {
     try {
-      await _remoto.eliminar(id);
-      await _local.eliminar(id);
-    } on Exception {
       try {
-        await _local.eliminar(id);
-      } on Exception catch (error) {
+        await _remoto.eliminar(id);
+      } on NotFoundException {
+        // Ya no existe en el backend (p. ej. alta local nunca subida).
+      }
+      await _local.eliminar(id);
+    } on Exception catch (error) {
+      if (!esFallaDeConexion(error)) {
         throw mapearAFailure(error);
+      }
+      try {
+        await _local.marcarEliminado(id);
+      } on Exception catch (errorLocal) {
+        throw mapearAFailure(errorLocal);
       }
     }
   }
 
-  Future<Examen> _persistirLocal(ExamenModel modelo) async {
+  Future<Examen> _guardarPendiente(ExamenModel modelo) async {
     try {
-      await _local.guardarUno(modelo);
+      await _local.guardarUno(modelo, estado: EstadoSync.pendiente);
       return modelo;
     } on Exception catch (error) {
       throw mapearAFailure(error);
@@ -114,10 +124,44 @@ class ExamenRepositoryImpl implements ExamenRepository {
   @override
   Future<void> sincronizar() async {
     try {
+      await _subirPendientes();
       final List<ExamenModel> remotos = await _remoto.obtenerExamenes();
-      await _local.reemplazarTodo(remotos);
+      await _local.aplicarSincronizados(remotos);
     } on Exception catch (error) {
       throw mapearAFailure(error);
+    }
+  }
+
+  /// Sube la cola de cambios hechos sin conexión. Si el backend vuelve a
+  /// fallar por conexión se detiene (lanza); si rechaza un cambio concreto,
+  /// ese cambio se conserva en la cola y se continúa con los demás.
+  Future<void> _subirPendientes() async {
+    final List<CambioPendiente> pendientes = await _local.obtenerPendientes();
+    for (final CambioPendiente cambio in pendientes) {
+      final ExamenModel examen = cambio.examen;
+      try {
+        if (cambio.estado == EstadoSync.eliminado) {
+          try {
+            await _remoto.eliminar(examen.id);
+          } on NotFoundException {
+            // Nunca llegó al backend: basta con quitarlo localmente.
+          }
+          await _local.confirmarSincronizado(examen.id, null);
+        } else {
+          ExamenModel servidor;
+          try {
+            servidor = await _remoto.actualizar(examen);
+          } on NotFoundException {
+            servidor = await _remoto.crear(examen);
+          }
+          await _local.confirmarSincronizado(examen.id, servidor);
+        }
+      } on Exception catch (error) {
+        if (esFallaDeConexion(error) || error is CacheException) {
+          rethrow;
+        }
+        // Rechazado por el servidor: se queda pendiente para revisión.
+      }
     }
   }
 }

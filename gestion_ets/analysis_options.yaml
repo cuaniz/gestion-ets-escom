@@ -1,8 +1,8 @@
 include: package:flutter_lints/flutter.yaml
 
+# riverpod_lint se ejecuta aparte con `dart run custom_lint`: el sistema de
+# plugins "legacy" del analizador está obsoleto en las versiones nuevas de Dart.
 analyzer:
-  plugins:
-    - custom_lint
   exclude:
     - "**/*.g.dart"
     - "**/*.freezed.dart"

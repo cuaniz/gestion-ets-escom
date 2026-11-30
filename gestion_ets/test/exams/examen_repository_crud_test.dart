@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gestion_ets/core/local/app_database.dart';
 import 'package:gestion_ets/core/network/api_client.dart';
 import 'package:gestion_ets/core/error/exceptions.dart';
+import 'package:gestion_ets/core/error/failures.dart';
 import 'package:gestion_ets/features/exams/data/datasources/examen_local_datasource.dart';
 import 'package:gestion_ets/features/exams/data/datasources/examen_remote_datasource.dart';
 import 'package:gestion_ets/features/exams/data/models/examen_model.dart';
@@ -12,33 +13,80 @@ import 'package:gestion_ets/features/exams/domain/repositories/examen_repository
 import '../helpers/datos_prueba.dart';
 
 /// Caché local en memoria: reemplaza sqflite para probar el CRUD del
-/// repositorio sin base de datos nativa.
+/// repositorio sin base de datos nativa (incluye la cola de pendientes).
 class _LocalEnMemoria extends ExamenLocalDataSource {
   _LocalEnMemoria() : super(AppDatabase.instancia);
 
   final Map<String, ExamenModel> _store = <String, ExamenModel>{};
+  final Map<String, EstadoSync> estados = <String, EstadoSync>{};
+
+  bool _visible(String id) => estados[id] != EstadoSync.eliminado;
 
   @override
-  Future<List<ExamenModel>> obtenerTodos() async => _store.values.toList();
+  Future<List<ExamenModel>> obtenerTodos() async =>
+      _store.values.where((ExamenModel e) => _visible(e.id)).toList();
 
   @override
-  Future<ExamenModel?> obtenerPorId(String id) async => _store[id];
+  Future<List<ExamenModel>> buscar(FiltrosExamen filtros) => obtenerTodos();
 
   @override
-  Future<void> guardarUno(ExamenModel examen) async {
+  Future<ExamenModel?> obtenerPorId(String id) async =>
+      _visible(id) ? _store[id] : null;
+
+  @override
+  Future<void> guardarUno(
+    ExamenModel examen, {
+    EstadoSync estado = EstadoSync.sincronizado,
+  }) async {
     _store[examen.id] = examen;
+    estados[examen.id] = estado;
   }
 
   @override
   Future<void> eliminar(String id) async {
     _store.remove(id);
+    estados.remove(id);
+  }
+
+  @override
+  Future<void> marcarEliminado(String id) async {
+    estados[id] = EstadoSync.eliminado;
+  }
+
+  @override
+  Future<List<CambioPendiente>> obtenerPendientes() async => _store.values
+      .where((ExamenModel e) => estados[e.id] != EstadoSync.sincronizado)
+      .map((ExamenModel e) => CambioPendiente(e, estados[e.id]!))
+      .toList();
+
+  @override
+  Future<void> confirmarSincronizado(String idLocal, ExamenModel? remoto) async {
+    await eliminar(idLocal);
+    if (remoto != null) {
+      await guardarUno(remoto);
+    }
+  }
+
+  @override
+  Future<void> aplicarSincronizados(List<ExamenModel> remotos) async {
+    _store.removeWhere(
+      (String id, _) => estados[id] == EstadoSync.sincronizado,
+    );
+    estados.removeWhere((String _, EstadoSync e) => e == EstadoSync.sincronizado);
+    for (final ExamenModel e in remotos) {
+      if (!_store.containsKey(e.id)) {
+        await guardarUno(e);
+      }
+    }
   }
 
   @override
   Future<void> reemplazarTodo(List<ExamenModel> examenes) async {
-    _store
-      ..clear()
-      ..addEntries(examenes.map((ExamenModel e) => MapEntry<String, ExamenModel>(e.id, e)));
+    _store.clear();
+    estados.clear();
+    for (final ExamenModel e in examenes) {
+      await guardarUno(e);
+    }
   }
 }
 
@@ -57,6 +105,36 @@ class _RemotoSinBackend extends ExamenRemoteDataSource {
       throw const NoConnectionException();
   @override
   Future<void> eliminar(String id) async => throw const NoConnectionException();
+}
+
+/// Remoto que responde pero **rechaza** la operación (p. ej. 403).
+class _RemotoQueRechaza extends _RemotoSinBackend {
+  @override
+  Future<ExamenModel> crear(ExamenModel examen) async =>
+      throw const CredencialesInvalidasException('Sin permisos');
+}
+
+/// Remoto disponible que devuelve una oferta fija y acepta los cambios.
+class _RemotoEnLinea extends ExamenRemoteDataSource {
+  _RemotoEnLinea(this.oferta) : super(ApiClient());
+
+  final List<ExamenModel> oferta;
+  final List<String> subidos = <String>[];
+
+  @override
+  Future<List<ExamenModel>> obtenerExamenes() async => oferta;
+  @override
+  Future<ExamenModel> crear(ExamenModel examen) async {
+    subidos.add(examen.id);
+    oferta.add(examen);
+    return examen;
+  }
+
+  @override
+  Future<ExamenModel> actualizar(ExamenModel examen) async =>
+      throw const NotFoundException();
+  @override
+  Future<void> eliminar(String id) async {}
 }
 
 /// Módulo Administrativo · CRUD Completo: Altas, Bajas, Cambios y Consultas de
@@ -107,5 +185,46 @@ void main() {
 
   test('obtenerPorId de un id inexistente lanza un Failure', () async {
     expect(() => repo.obtenerPorId('no-existe'), throwsA(isA<Exception>()));
+  });
+
+  test('Un rechazo del servidor no se guarda localmente en silencio', () async {
+    final ExamenRepository repoRechazo =
+        ExamenRepositoryImpl(remoto: _RemotoQueRechaza(), local: local);
+
+    await expectLater(
+      () => repoRechazo.crear(examenDePrueba(id: 'n1')),
+      throwsA(isA<Failure>()),
+    );
+    expect(await local.obtenerPorId('n1'), isNull);
+  });
+
+  test('Sincronizar sube los pendientes y no borra lo capturado offline',
+      () async {
+    await repo.crear(examenDePrueba(id: 'offline'));
+    expect(local.estados['offline'], EstadoSync.pendiente);
+
+    final _RemotoEnLinea remoto =
+        _RemotoEnLinea(<ExamenModel>[ExamenModel.desdeEntidad(examenDePrueba(id: 'srv'))]);
+    final ExamenRepository repoEnLinea =
+        ExamenRepositoryImpl(remoto: remoto, local: local);
+
+    await repoEnLinea.sincronizar();
+
+    expect(remoto.subidos, <String>['offline']);
+    expect(local.estados['offline'], EstadoSync.sincronizado);
+    expect(await local.obtenerPorId('srv'), isNotNull);
+    expect(await local.obtenerPorId('offline'), isNotNull);
+  });
+
+  test('Una baja offline se oculta y se aplica al sincronizar', () async {
+    await local.guardarUno(ExamenModel.desdeEntidad(examenDePrueba(id: 'b1')));
+
+    await repo.eliminar('b1');
+    expect(await local.obtenerPorId('b1'), isNull);
+    expect(local.estados['b1'], EstadoSync.eliminado);
+
+    await ExamenRepositoryImpl(remoto: _RemotoEnLinea(<ExamenModel>[]), local: local)
+        .sincronizar();
+    expect(local.estados.containsKey('b1'), isFalse);
   });
 }

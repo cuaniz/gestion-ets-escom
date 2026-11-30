@@ -60,6 +60,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final AsyncValue<Usuario?> sesion = ref.watch(sesionAuthProvider);
     final ColorScheme esquema = Theme.of(context).colorScheme;
     final int fortaleza = ValidadoresAuth.fortalezaContrasena(_passCtrl.text);
+    // El rol Administrador solo se ofrece si aún no hay cuentas en el equipo.
+    final bool permitirAdmin =
+        !(ref.watch(existenUsuariosProvider).valueOrNull ?? true);
 
     ref.listen<AsyncValue<Usuario?>>(sesionAuthProvider, (
       AsyncValue<Usuario?>? anterior,
@@ -175,32 +178,34 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 : 'La boleta IPN debe tener 10 dígitos',
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        'Tipo de cuenta',
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: esquema.onSurfaceVariant,
+                      if (permitirAdmin) ...<Widget>[
+                        Text(
+                          'Tipo de cuenta',
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                color: esquema.onSurfaceVariant,
+                              ),
+                        ),
+                        const SizedBox(height: 6),
+                        SegmentedButton<RolUsuario>(
+                          segments: const <ButtonSegment<RolUsuario>>[
+                            ButtonSegment<RolUsuario>(
+                              value: RolUsuario.estudiante,
+                              icon: Icon(Icons.school_outlined),
+                              label: Text('Estudiante'),
                             ),
-                      ),
-                      const SizedBox(height: 6),
-                      SegmentedButton<RolUsuario>(
-                        segments: const <ButtonSegment<RolUsuario>>[
-                          ButtonSegment<RolUsuario>(
-                            value: RolUsuario.estudiante,
-                            icon: Icon(Icons.school_outlined),
-                            label: Text('Estudiante'),
-                          ),
-                          ButtonSegment<RolUsuario>(
-                            value: RolUsuario.administrador,
-                            icon: Icon(Icons.admin_panel_settings_outlined),
-                            label: Text('Administrador'),
-                          ),
-                        ],
-                        selected: <RolUsuario>{_rol},
-                        onSelectionChanged: sesion.isLoading
-                            ? null
-                            : (Set<RolUsuario> sel) =>
-                                setState(() => _rol = sel.first),
-                      ),
+                            ButtonSegment<RolUsuario>(
+                              value: RolUsuario.administrador,
+                              icon: Icon(Icons.admin_panel_settings_outlined),
+                              label: Text('Administrador'),
+                            ),
+                          ],
+                          selected: <RolUsuario>{_rol},
+                          onSelectionChanged: sesion.isLoading
+                              ? null
+                              : (Set<RolUsuario> sel) =>
+                                  setState(() => _rol = sel.first),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _passCtrl,
@@ -363,12 +368,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
+    final bool permitirAdmin =
+        !(ref.read(existenUsuariosProvider).valueOrNull ?? true);
     ref.read(sesionAuthProvider.notifier).registrarUsuario(
           nombreCompleto: _nombreCtrl.text.trim(),
           correo: _correoCtrl.text.trim(),
           contrasena: _passCtrl.text,
           boleta: _boletaCtrl.text.trim(),
-          rol: _rol,
+          rol: permitirAdmin ? _rol : RolUsuario.estudiante,
           preguntaSeguridad: _preguntaSeguridad,
           respuestaSeguridad: _respuestaCtrl.text.trim(),
         );

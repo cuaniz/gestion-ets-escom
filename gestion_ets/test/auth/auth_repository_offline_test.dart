@@ -210,4 +210,63 @@ void main() {
     await jwtService.revocarToken();
     expect(await repo.obtenerSesionActual(), isNull);
   });
+
+  test('solo la primera cuenta del dispositivo puede ser administrativa',
+      () async {
+    await repo.registrarUsuario(
+      nombreCompleto: 'Ana Torres',
+      correo: 'ana.torres@alumno.ipn.mx',
+      contrasena: 'Escom2026!',
+      rol: RolUsuario.administrador,
+      preguntaSeguridad: '¿Cuál es el nombre de tu primera mascota?',
+      respuestaSeguridad: 'Toby',
+    );
+
+    await expectLater(
+      () => repo.registrarUsuario(
+        nombreCompleto: 'Intruso',
+        correo: 'intruso@alumno.ipn.mx',
+        contrasena: 'Escom2026!',
+        rol: RolUsuario.administrador,
+        preguntaSeguridad: '¿Cuál es el nombre de tu primera mascota?',
+        respuestaSeguridad: 'Rex',
+      ),
+      throwsA(isA<Failure>()),
+    );
+    expect(await store.contar(), 1);
+  });
+
+  test('si el backend rechaza el registro no se crea la cuenta local',
+      () async {
+    final AuthRepositoryImpl repoRechazo =
+        AuthRepositoryImpl(remoto: _RemotoQueRechaza(), local: local);
+
+    await expectLater(
+      () => repoRechazo.registrarUsuario(
+        nombreCompleto: 'Ana Torres',
+        correo: 'ana.torres@alumno.ipn.mx',
+        contrasena: 'Escom2026!',
+        preguntaSeguridad: '¿Cuál es el nombre de tu primera mascota?',
+        respuestaSeguridad: 'Toby',
+      ),
+      throwsA(isA<Failure>()),
+    );
+    expect(await repo.existenUsuariosLocales(), isFalse);
+  });
+}
+
+/// Remoto que responde, pero rechaza el registro (p. ej. 409 correo en uso).
+class _RemotoQueRechaza extends _RemotoSinConexion {
+  @override
+  Future<AuthRemoteResponse> registrarUsuario({
+    required String nombreCompleto,
+    required String correo,
+    required String contrasena,
+    String boleta = '',
+    RolUsuario rol = RolUsuario.estudiante,
+    required String preguntaSeguridad,
+    required String respuestaSeguridad,
+  }) async {
+    throw const ServerException('Ya existe una cuenta con ese correo');
+  }
 }

@@ -1,5 +1,4 @@
 import '../../../../core/error/error_mapper.dart';
-import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/usuario.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -38,9 +37,12 @@ class AuthRepositoryImpl implements AuthRepository {
         tokenExterno: respuesta.token,
       );
       return respuesta.usuario.aEntidad();
-    } on CredencialesInvalidasException catch (error) {
-      throw mapearAFailure(error);
-    } on Exception {
+    } on Exception catch (error) {
+      // Solo sin backend disponible se valida contra la cuenta local; un
+      // rechazo del servidor (401, 400, 422…) se muestra tal cual.
+      if (!esFallaDeConexion(error)) {
+        throw mapearAFailure(error);
+      }
       return _iniciarSesionLocal(nombreUsuario, contrasena);
     }
   }
@@ -92,9 +94,12 @@ class AuthRepositoryImpl implements AuthRepository {
         tokenExterno: respuesta.token,
       );
       return respuesta.usuario.aEntidad();
-    } on CredencialesInvalidasException catch (error) {
-      throw mapearAFailure(error);
-    } on Exception {
+    } on Exception catch (error) {
+      // Si el backend respondió (p. ej. 409 "correo ya registrado") no se
+      // crea la cuenta localmente: solo se registra offline sin conexión.
+      if (!esFallaDeConexion(error)) {
+        throw mapearAFailure(error);
+      }
       try {
         final UsuarioModel creado = await _local.registrarUsuarioLocal(
           nombreCompleto: nombreCompleto,
@@ -128,15 +133,18 @@ class AuthRepositoryImpl implements AuthRepository {
     required String respuestaSeguridad,
     required String nuevaContrasena,
   }) async {
+    bool aplicadoEnServidor = false;
     try {
       await _remoto.recuperarContrasena(
         correo: correo,
         respuestaSeguridad: respuestaSeguridad,
         nuevaContrasena: nuevaContrasena,
       );
-    } on CredencialesInvalidasException catch (error) {
-      throw mapearAFailure(error);
-    } on Exception {
+      aplicadoEnServidor = true;
+    } on Exception catch (error) {
+      if (!esFallaDeConexion(error)) {
+        throw mapearAFailure(error);
+      }
       // Sin backend disponible: aplica la recuperación local verificando el hash.
     }
 
@@ -147,7 +155,12 @@ class AuthRepositoryImpl implements AuthRepository {
         nuevaContrasena: nuevaContrasena,
       );
     } on Exception catch (error) {
-      throw mapearAFailure(error);
+      // Si el servidor ya aplicó el cambio, que la copia local no exista o no
+      // coincida no es un error para el usuario: el próximo login en línea
+      // vuelve a respaldar la cuenta con la contraseña nueva.
+      if (!aplicadoEnServidor) {
+        throw mapearAFailure(error);
+      }
     }
   }
 
@@ -169,8 +182,12 @@ class AuthRepositoryImpl implements AuthRepository {
         correo: correo,
         boleta: boleta,
       );
-    } on Exception {
-      // Offline-first: persistimos el cambio localmente aunque no haya backend.
+    } on Exception catch (error) {
+      // Offline-first: sin backend se persiste localmente; si el servidor
+      // rechazó el cambio (p. ej. correo en uso) se informa al usuario.
+      if (!esFallaDeConexion(error)) {
+        throw mapearAFailure(error);
+      }
     }
 
     try {

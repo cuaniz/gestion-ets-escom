@@ -53,6 +53,11 @@ class AppDatabase {
         if (versionAnterior < 4) {
           await _crearTablaUsuarios(db);
         }
+        if (versionAnterior < 5) {
+          await db.execute(
+            "ALTER TABLE ${AppConstants.tableExamenes} ADD COLUMN estado_sync TEXT NOT NULL DEFAULT 'sincronizado'",
+          );
+        }
       },
       onCreate: (Database db, int version) async {
         await db.execute('''
@@ -86,7 +91,8 @@ class AppDatabase {
             profesor_evaluador TEXT NOT NULL,
             tipo_periodo TEXT NOT NULL DEFAULT 'Ordinario',
             academia TEXT NOT NULL DEFAULT '',
-            indicaciones TEXT NOT NULL DEFAULT ''
+            indicaciones TEXT NOT NULL DEFAULT '',
+            estado_sync TEXT NOT NULL DEFAULT 'sincronizado'
           )
         ''');
 

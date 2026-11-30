@@ -30,7 +30,8 @@ class AppConstants {
   // v2: agrega la tabla `eventos_agenda` (calendario personal del usuario).
   // v3: agrega `tipo_periodo`, `academia` e `indicaciones` a `examenes`.
   // v4: agrega la tabla `usuarios` (registro, perfil y recuperación offline).
-  static const int databaseVersion = 4;
+  // v5: agrega `estado_sync` a `examenes` (cola de cambios pendientes offline).
+  static const int databaseVersion = 5;
 
   static const String tableExamenes = 'examenes';
   static const String tableCarreras = 'carreras';

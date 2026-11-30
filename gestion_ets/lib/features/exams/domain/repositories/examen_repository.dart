@@ -54,6 +54,7 @@ class FiltrosExamen {
 /// hay conexión, recurre a los datos guardados localmente.
 abstract interface class ExamenRepository {
   /// Lista la oferta de exámenes aplicando [filtros] (búsqueda inteligente).
+  /// Consulta solo la caché local; la red se usa en [sincronizar].
   Future<List<Examen>> buscarExamenes(FiltrosExamen filtros);
 
   /// Lista completa de exámenes — usada por el panel administrativo.
