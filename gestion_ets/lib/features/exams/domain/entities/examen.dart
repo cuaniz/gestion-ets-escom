@@ -56,6 +56,9 @@ class Examen {
     this.tipoPeriodo = TipoPeriodoEts.ordinario,
     this.academia = '',
     this.indicaciones = '',
+    this.proyectoUrl = '',
+    this.guiaUrl = '',
+    this.notaProfesor = '',
   });
 
   final String id;
@@ -86,6 +89,22 @@ class Examen {
   /// Indicaciones particulares para el sustentante (materiales, práctica previa, etc.).
   final String indicaciones;
 
+  /// Enlace al proyecto que el profesor solicita entregar (vacío si no lo cargó).
+  final String proyectoUrl;
+
+  /// Enlace a la guía de estudio del ETS (vacío si el profesor no la cargó).
+  final String guiaUrl;
+
+  /// Nota libre del profesor para los sustentantes (vacía si no dejó ninguna).
+  final String notaProfesor;
+
+  bool get tieneProyecto => proyectoUrl.trim().isNotEmpty;
+  bool get tieneGuia => guiaUrl.trim().isNotEmpty;
+  bool get tieneNota => notaProfesor.trim().isNotEmpty;
+
+  /// `true` si el profesor cargó al menos uno de: proyecto, guía o nota.
+  bool get tieneMaterialProfesor => tieneProyecto || tieneGuia || tieneNota;
+
   Examen copyWith({
     String? id,
     String? unidadAprendizaje,
@@ -100,6 +119,9 @@ class Examen {
     TipoPeriodoEts? tipoPeriodo,
     String? academia,
     String? indicaciones,
+    String? proyectoUrl,
+    String? guiaUrl,
+    String? notaProfesor,
   }) {
     return Examen(
       id: id ?? this.id,
@@ -115,6 +137,9 @@ class Examen {
       tipoPeriodo: tipoPeriodo ?? this.tipoPeriodo,
       academia: academia ?? this.academia,
       indicaciones: indicaciones ?? this.indicaciones,
+      proyectoUrl: proyectoUrl ?? this.proyectoUrl,
+      guiaUrl: guiaUrl ?? this.guiaUrl,
+      notaProfesor: notaProfesor ?? this.notaProfesor,
     );
   }
 

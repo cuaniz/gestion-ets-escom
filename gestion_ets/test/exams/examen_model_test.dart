@@ -40,6 +40,44 @@ void main() {
       expect(modelo.tipoPeriodo, TipoPeriodoEts.ordinario);
       expect(modelo.academia, '');
       expect(modelo.indicaciones, '');
+      expect(modelo.tieneMaterialProfesor, isFalse,
+          reason: 'Sin proyecto, guía ni nota el material se muestra "sin cargar"');
+    });
+  });
+
+  group('Material del profesor (Proyecto / Guía / Nota)', () {
+    final ExamenModel conMaterial = ExamenModel.fromJson(<String, dynamic>{
+      'id': '11',
+      'unidadAprendizaje': 'Administración de Proyectos de TI',
+      'fecha': '2027-01-11T17:00:00.000Z',
+      'proyectoUrl': 'https://escom.ipn.mx/proyecto.pdf',
+      'guiaUrl': 'https://escom.ipn.mx/guia.pdf',
+      'notaProfesor': 'Entregar el proyecto impreso.',
+    });
+
+    test('fromJson lee los tres campos y los indicadores', () {
+      expect(conMaterial.tieneProyecto, isTrue);
+      expect(conMaterial.tieneGuia, isTrue);
+      expect(conMaterial.tieneNota, isTrue);
+      expect(conMaterial.tieneMaterialProfesor, isTrue);
+    });
+
+    test('se conservan en el round-trip JSON y en la fila local', () {
+      final ExamenModel json = ExamenModel.fromJson(conMaterial.toJson());
+      final ExamenModel fila = ExamenModel.desdeFilaLocal(conMaterial.aFilaLocal());
+      for (final ExamenModel m in <ExamenModel>[json, fila]) {
+        expect(m.proyectoUrl, conMaterial.proyectoUrl);
+        expect(m.guiaUrl, conMaterial.guiaUrl);
+        expect(m.notaProfesor, conMaterial.notaProfesor);
+      }
+    });
+
+    test('solo la guía cargada: los demás quedan como no disponibles', () {
+      final Examen soloGuia = conMaterial.copyWith(proyectoUrl: '', notaProfesor: ' ');
+      expect(soloGuia.tieneProyecto, isFalse);
+      expect(soloGuia.tieneNota, isFalse, reason: 'Espacios en blanco no cuentan');
+      expect(soloGuia.tieneGuia, isTrue);
+      expect(soloGuia.tieneMaterialProfesor, isTrue);
     });
   });
 

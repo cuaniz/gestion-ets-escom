@@ -35,6 +35,9 @@ class _ExamenFormScreenState extends ConsumerState<ExamenFormScreen> {
   late final TextEditingController _profesorCtrl;
   late final TextEditingController _academiaCtrl;
   late final TextEditingController _indicacionesCtrl;
+  late final TextEditingController _proyectoCtrl;
+  late final TextEditingController _guiaCtrl;
+  late final TextEditingController _notaCtrl;
 
   String? _carreraId;
   int? _semestre;
@@ -52,6 +55,9 @@ class _ExamenFormScreenState extends ConsumerState<ExamenFormScreen> {
     _profesorCtrl = TextEditingController(text: examen?.profesorEvaluador ?? '');
     _academiaCtrl = TextEditingController(text: examen?.academia ?? '');
     _indicacionesCtrl = TextEditingController(text: examen?.indicaciones ?? '');
+    _proyectoCtrl = TextEditingController(text: examen?.proyectoUrl ?? '');
+    _guiaCtrl = TextEditingController(text: examen?.guiaUrl ?? '');
+    _notaCtrl = TextEditingController(text: examen?.notaProfesor ?? '');
     _carreraId = examen?.carreraId;
     _semestre = examen?.semestre;
     _salonId = examen?.salonId;
@@ -66,6 +72,9 @@ class _ExamenFormScreenState extends ConsumerState<ExamenFormScreen> {
     _profesorCtrl.dispose();
     _academiaCtrl.dispose();
     _indicacionesCtrl.dispose();
+    _proyectoCtrl.dispose();
+    _guiaCtrl.dispose();
+    _notaCtrl.dispose();
     super.dispose();
   }
 
@@ -256,6 +265,8 @@ class _ExamenFormScreenState extends ConsumerState<ExamenFormScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 24),
+          _seccionMaterialProfesor(context),
           const SizedBox(height: 28),
           FilledButton.icon(
             onPressed: _enviando ? null : _guardar,
@@ -267,6 +278,76 @@ class _ExamenFormScreenState extends ConsumerState<ExamenFormScreen> {
         ],
       ),
     );
+  }
+
+  /// Material que el profesor pone a disposición del sustentante. Es opcional:
+  /// lo que quede vacío se muestra al alumno como "sin cargar".
+  Widget _seccionMaterialProfesor(BuildContext context) {
+    final ColorScheme esquema = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          'Material del profesor (opcional)',
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Pega el enlace público (Drive, OneDrive, sitio de la academia…). '
+          'El alumno verá en la tarjeta del ETS si ya está disponible.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: esquema.onSurfaceVariant,
+              ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _proyectoCtrl,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'Enlace al proyecto',
+            hintText: 'https://…',
+            prefixIcon: Icon(Icons.assignment_outlined),
+          ),
+          validator: _urlOpcional,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _guiaCtrl,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'Enlace a la guía de estudio',
+            hintText: 'https://…',
+            prefixIcon: Icon(Icons.description_outlined),
+          ),
+          validator: _urlOpcional,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _notaCtrl,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Nota del profesor',
+            hintText: 'Ej. Traer el proyecto impreso y en USB',
+            prefixIcon: Icon(Icons.sticky_note_2_outlined),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String? _urlOpcional(String? valor) {
+    final String texto = valor?.trim() ?? '';
+    if (texto.isEmpty) {
+      return null;
+    }
+    final Uri? uri = Uri.tryParse(texto);
+    final bool valida = uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+    return valida ? null : 'Ingresa un enlace válido que empiece con https://';
   }
 
   void _sugerirAcademia() {
@@ -383,6 +464,9 @@ class _ExamenFormScreenState extends ConsumerState<ExamenFormScreen> {
       tipoPeriodo: _tipoPeriodo,
       academia: _academiaCtrl.text.trim(),
       indicaciones: _indicacionesCtrl.text.trim(),
+      proyectoUrl: _proyectoCtrl.text.trim(),
+      guiaUrl: _guiaCtrl.text.trim(),
+      notaProfesor: _notaCtrl.text.trim(),
     );
 
     setState(() => _enviando = true);

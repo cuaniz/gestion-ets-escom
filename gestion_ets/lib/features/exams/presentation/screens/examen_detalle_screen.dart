@@ -23,6 +23,7 @@ import '../../../favorites/presentation/providers/favoritos_provider.dart';
 import '../../../notifications/presentation/providers/notificacion_provider.dart';
 import '../../domain/entities/examen.dart';
 import '../providers/examen_search_provider.dart';
+import '../widgets/material_profesor.dart';
 
 /// Detalle de un examen: información completa de ESCOM-IPN (academia, tipo de
 /// ETS, indicaciones, salón, horario) y acciones. **Agregar a mis ETS y
@@ -201,6 +202,8 @@ class _Contenido extends ConsumerWidget {
             ),
           ),
         ),
+        const SizedBox(height: 16),
+        SeccionMaterialProfesor(examen: examen),
         const SizedBox(height: 16),
         _seccionAcciones(
           context,

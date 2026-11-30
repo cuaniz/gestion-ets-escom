@@ -58,6 +58,17 @@ class AppDatabase {
             "ALTER TABLE ${AppConstants.tableExamenes} ADD COLUMN estado_sync TEXT NOT NULL DEFAULT 'sincronizado'",
           );
         }
+        if (versionAnterior < 6) {
+          for (final String columna in <String>[
+            'proyecto_url',
+            'guia_url',
+            'nota_profesor',
+          ]) {
+            await db.execute(
+              "ALTER TABLE ${AppConstants.tableExamenes} ADD COLUMN $columna TEXT NOT NULL DEFAULT ''",
+            );
+          }
+        }
       },
       onCreate: (Database db, int version) async {
         await db.execute('''
@@ -92,7 +103,10 @@ class AppDatabase {
             tipo_periodo TEXT NOT NULL DEFAULT 'Ordinario',
             academia TEXT NOT NULL DEFAULT '',
             indicaciones TEXT NOT NULL DEFAULT '',
-            estado_sync TEXT NOT NULL DEFAULT 'sincronizado'
+            estado_sync TEXT NOT NULL DEFAULT 'sincronizado',
+            proyecto_url TEXT NOT NULL DEFAULT '',
+            guia_url TEXT NOT NULL DEFAULT '',
+            nota_profesor TEXT NOT NULL DEFAULT ''
           )
         ''');
 

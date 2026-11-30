@@ -31,7 +31,8 @@ class AppConstants {
   // v3: agrega `tipo_periodo`, `academia` e `indicaciones` a `examenes`.
   // v4: agrega la tabla `usuarios` (registro, perfil y recuperación offline).
   // v5: agrega `estado_sync` a `examenes` (cola de cambios pendientes offline).
-  static const int databaseVersion = 5;
+  // v6: agrega `proyecto_url`, `guia_url` y `nota_profesor` (material del profesor).
+  static const int databaseVersion = 6;
 
   static const String tableExamenes = 'examenes';
   static const String tableCarreras = 'carreras';
@@ -52,7 +53,7 @@ class AppConstants {
   static const String prefNotificacionesActivas = 'preferencia_notificaciones_activas';
 
   // --- Datos semilla ESCOM (planes de estudio 2020) ---
-  static const String versionSemilla = 'escom-2020-v15';
+  static const String versionSemilla = 'escom-2020-v16';
 
   // --- Notificaciones locales ---
   static const String canalRecordatoriosId = 'recordatorios_ets';

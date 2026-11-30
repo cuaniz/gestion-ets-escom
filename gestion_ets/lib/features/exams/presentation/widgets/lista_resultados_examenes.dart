@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../domain/entities/examen.dart';
+import 'material_profesor.dart';
 
 /// Lista de exámenes como **tarjetas** Material 3 (Materia, Fecha, Turno,
 /// Salón y Profesor evaluador), con una insignia de fecha tipo calendario.
@@ -143,6 +144,8 @@ class _TarjetaExamen extends StatelessWidget {
                           ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    ResumenMaterialProfesor(examen: examen),
                   ],
                 ),
               ),

@@ -45,7 +45,9 @@ class SembradorDatos {
       ...generarExamenes(),
       _examenDePruebaRecordatorio(),
     ];
-    await _examenLocal.reemplazarTodo(examenes);
+    // `aplicarSincronizados` (y no `reemplazarTodo`) para no borrar las altas,
+    // cambios o bajas hechas sin conexión que siguen en la cola de sincronización.
+    await _examenLocal.aplicarSincronizados(examenes);
 
     await _prefs.setString(
       AppConstants.prefVersionSemilla,
@@ -76,6 +78,8 @@ class SembradorDatos {
       tipoPeriodo: TipoPeriodoEts.ordinario,
       academia: 'Academia de Gestión y Formación Integral',
       indicaciones: 'Examen de demostración para verificar notificaciones y calendario.',
+      // Muestra cómo se ve una nota del profesor (proyecto y guía sin cargar).
+      notaProfesor: 'Demostración: aquí aparece la nota que deja el profesor.',
     );
   }
 

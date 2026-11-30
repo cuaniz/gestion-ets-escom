@@ -105,7 +105,7 @@ void main() {
     });
   });
 
-  group('FiltrosBusquedaBar · Turno y Periodo ETS', () {
+  group('PanelFiltrosEts · Turno y Periodo ETS', () {
     testWidgets('emite callbacks al seleccionar Matutino y Especial', (
       WidgetTester tester,
     ) async {
@@ -117,7 +117,7 @@ void main() {
           theme: AppTheme.claro,
           home: Scaffold(
             body: SingleChildScrollView(
-              child: FiltrosBusquedaBar(
+              child: PanelFiltrosEts(
                 filtros: const FiltrosExamen(),
                 carreras: const <Carrera>[
                   Carrera(
@@ -128,7 +128,6 @@ void main() {
                 ],
                 onCarreraCambiada: (_) {},
                 onSemestreCambiado: (_) {},
-                onUnidadCambiada: (_) {},
                 onTurnoCambiado: (Turno? t) => turnoSeleccionado = t,
                 onTipoPeriodoCambiado: (TipoPeriodoEts? p) =>
                     periodoSeleccionado = p,

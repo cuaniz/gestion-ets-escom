@@ -5,38 +5,36 @@ import '../../../catalogs/domain/entities/carrera.dart';
 import '../../domain/entities/examen.dart';
 import '../../domain/repositories/examen_repository.dart';
 
-/// Barra de filtros del **Buscador Inteligente**: Unidad de Aprendizaje,
-/// Carrera, Semestre, Turno y Tipo de ETS (Ordinario / Especial).
-///
-/// Es un widget de presentación — recibe el estado actual y notifica los
-/// cambios — para que toda la lógica viva en `FiltrosBusqueda` (Riverpod).
-class FiltrosBusquedaBar extends StatefulWidget {
-  const FiltrosBusquedaBar({
+/// Número de filtros activos distintos de la búsqueda por texto (carrera,
+/// semestre, turno y tipo de periodo). Se muestra en el botón "Filtros".
+int contarFiltrosActivos(FiltrosExamen filtros) {
+  int total = 0;
+  if (filtros.carreraId != null) total++;
+  if (filtros.semestre != null) total++;
+  if (filtros.turno != null) total++;
+  if (filtros.tipoPeriodo != null) total++;
+  return total;
+}
+
+/// Campo de búsqueda del **Buscador Inteligente** con el botón que abre la
+/// hoja de filtros. Es de presentación: recibe el estado y notifica cambios.
+class CampoBusquedaEts extends StatefulWidget {
+  const CampoBusquedaEts({
     super.key,
     required this.filtros,
-    required this.carreras,
-    required this.onCarreraCambiada,
-    required this.onSemestreCambiado,
     required this.onUnidadCambiada,
-    required this.onTurnoCambiado,
-    required this.onTipoPeriodoCambiado,
-    required this.onLimpiar,
+    required this.onAbrirFiltros,
   });
 
   final FiltrosExamen filtros;
-  final List<Carrera> carreras;
-  final ValueChanged<String?> onCarreraCambiada;
-  final ValueChanged<int?> onSemestreCambiado;
   final ValueChanged<String> onUnidadCambiada;
-  final ValueChanged<Turno?> onTurnoCambiado;
-  final ValueChanged<TipoPeriodoEts?> onTipoPeriodoCambiado;
-  final VoidCallback onLimpiar;
+  final VoidCallback onAbrirFiltros;
 
   @override
-  State<FiltrosBusquedaBar> createState() => _FiltrosBusquedaBarState();
+  State<CampoBusquedaEts> createState() => _CampoBusquedaEtsState();
 }
 
-class _FiltrosBusquedaBarState extends State<FiltrosBusquedaBar> {
+class _CampoBusquedaEtsState extends State<CampoBusquedaEts> {
   late final TextEditingController _unidadCtrl;
 
   @override
@@ -47,8 +45,9 @@ class _FiltrosBusquedaBarState extends State<FiltrosBusquedaBar> {
   }
 
   @override
-  void didUpdateWidget(covariant FiltrosBusquedaBar oldWidget) {
+  void didUpdateWidget(covariant CampoBusquedaEts oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Si los filtros se limpiaron desde fuera, también se vacía el campo.
     final String externo = widget.filtros.unidadAprendizaje ?? '';
     if (externo.isEmpty && _unidadCtrl.text.isNotEmpty) {
       _unidadCtrl.clear();
@@ -63,165 +62,245 @@ class _FiltrosBusquedaBarState extends State<FiltrosBusquedaBar> {
 
   @override
   Widget build(BuildContext context) {
-    final FiltrosExamen filtros = widget.filtros;
+    final int activos = contarFiltrosActivos(widget.filtros);
 
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Icon(
-                  Icons.search_rounded,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Buscar ETS',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const Spacer(),
-                if (!filtros.estaVacio)
-                  TextButton.icon(
-                    onPressed: widget.onLimpiar,
-                    icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
-                    label: const Text('Limpiar'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: TextField(
               controller: _unidadCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Materia o palabra clave',
-                hintText: 'Ej. Cálculo, Bases de Datos…',
-                prefixIcon: Icon(Icons.menu_book_rounded),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Busca tu materia (ej. Cálculo)',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _unidadCtrl.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Borrar búsqueda',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () {
+                          _unidadCtrl.clear();
+                          widget.onUnidadCambiada('');
+                          setState(() {});
+                        },
+                      ),
               ),
-              onChanged: widget.onUnidadCambiada,
-            ),
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints restricciones) {
-                final bool angosto = restricciones.maxWidth < 480;
-                final List<Widget> selectores = <Widget>[
-                  _selectorCarrera(context),
-                  _selectorSemestre(context),
-                ];
-                return angosto
-                    ? Column(
-                        children: <Widget>[
-                          selectores[0],
-                          const SizedBox(height: 12),
-                          selectores[1],
-                        ],
-                      )
-                    : Row(
-                        children: <Widget>[
-                          Expanded(child: selectores[0]),
-                          const SizedBox(width: 12),
-                          Expanded(child: selectores[1]),
-                        ],
-                      );
+              onChanged: (String texto) {
+                widget.onUnidadCambiada(texto);
+                setState(() {});
               },
             ),
-            const SizedBox(height: 12),
-            _filaChipsTurnoYPeriodo(context, filtros),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _filaChipsTurnoYPeriodo(BuildContext context, FiltrosExamen filtros) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 6,
-      children: <Widget>[
-        ChoiceChip(
-          label: const Text('Matutino'),
-          selected: filtros.turno == Turno.matutino,
-          onSelected: (bool seleccionado) =>
-              widget.onTurnoCambiado(seleccionado ? Turno.matutino : null),
-        ),
-        ChoiceChip(
-          label: const Text('Vespertino'),
-          selected: filtros.turno == Turno.vespertino,
-          onSelected: (bool seleccionado) =>
-              widget.onTurnoCambiado(seleccionado ? Turno.vespertino : null),
-        ),
-        ChoiceChip(
-          label: const Text('Ordinario'),
-          selected: filtros.tipoPeriodo == TipoPeriodoEts.ordinario,
-          onSelected: (bool seleccionado) => widget.onTipoPeriodoCambiado(
-            seleccionado ? TipoPeriodoEts.ordinario : null,
           ),
-        ),
-        ChoiceChip(
-          label: const Text('Especial'),
-          selected: filtros.tipoPeriodo == TipoPeriodoEts.especial,
-          onSelected: (bool seleccionado) => widget.onTipoPeriodoCambiado(
-            seleccionado ? TipoPeriodoEts.especial : null,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _selectorCarrera(BuildContext context) {
-    return DropdownButtonFormField<String?>(
-      initialValue: widget.filtros.carreraId,
-      isExpanded: true,
-      menuMaxHeight: 360,
-      decoration: const InputDecoration(
-        labelText: 'Carrera',
-        prefixIcon: Icon(Icons.school_rounded),
-      ),
-      items: <DropdownMenuItem<String?>>[
-        const DropdownMenuItem<String?>(
-          value: null,
-          child: Text('Todas las carreras'),
-        ),
-        ...widget.carreras.map(
-          (Carrera carrera) => DropdownMenuItem<String?>(
-            value: carrera.id,
-            child: Text(
-              '${carrera.clave} — ${carrera.nombre}',
-              overflow: TextOverflow.ellipsis,
+          const SizedBox(width: 8),
+          Badge(
+            isLabelVisible: activos > 0,
+            label: Text('$activos'),
+            child: IconButton.filledTonal(
+              tooltip: 'Filtros',
+              icon: const Icon(Icons.tune_rounded),
+              onPressed: widget.onAbrirFiltros,
             ),
           ),
-        ),
-      ],
-      onChanged: widget.onCarreraCambiada,
+        ],
+      ),
     );
   }
+}
 
-  Widget _selectorSemestre(BuildContext context) {
-    return DropdownButtonFormField<int?>(
-      initialValue: widget.filtros.semestre,
-      isExpanded: true,
-      menuMaxHeight: 360,
-      decoration: const InputDecoration(
-        labelText: 'Semestre',
-        prefixIcon: Icon(Icons.format_list_numbered_rounded),
-      ),
-      items: <DropdownMenuItem<int?>>[
-        const DropdownMenuItem<int?>(
-          value: null,
-          child: Text('Todos los semestres'),
+/// Contenido de la hoja de filtros: Carrera, Semestre, Turno y Tipo de ETS.
+/// De presentación: cada cambio se notifica y se aplica en vivo.
+class PanelFiltrosEts extends StatelessWidget {
+  const PanelFiltrosEts({
+    super.key,
+    required this.filtros,
+    required this.carreras,
+    required this.onCarreraCambiada,
+    required this.onSemestreCambiado,
+    required this.onTurnoCambiado,
+    required this.onTipoPeriodoCambiado,
+    required this.onLimpiar,
+  });
+
+  final FiltrosExamen filtros;
+  final List<Carrera> carreras;
+  final ValueChanged<String?> onCarreraCambiada;
+  final ValueChanged<int?> onSemestreCambiado;
+  final ValueChanged<Turno?> onTurnoCambiado;
+  final ValueChanged<TipoPeriodoEts?> onTipoPeriodoCambiado;
+  final VoidCallback onLimpiar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Text(
+              'Filtros',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const Spacer(),
+            if (contarFiltrosActivos(filtros) > 0)
+              TextButton.icon(
+                onPressed: onLimpiar,
+                icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
+                label: const Text('Quitar filtros'),
+              ),
+          ],
         ),
-        ...AppConstants.semestres.map(
-          (int semestre) => DropdownMenuItem<int?>(
-            value: semestre,
-            child: Text('$semestre.º semestre'),
+        if (carreras.isNotEmpty) ...<Widget>[
+          const _Titulo('Carrera'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: <Widget>[
+              for (final Carrera c in carreras)
+                Tooltip(
+                  message: c.nombre,
+                  child: ChoiceChip(
+                    label: Text(c.clave),
+                    selected: filtros.carreraId == c.id,
+                    onSelected: (bool sel) => onCarreraCambiada(sel ? c.id : null),
+                  ),
+                ),
+            ],
           ),
+        ],
+        const _Titulo('Semestre'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: <Widget>[
+            for (final int s in AppConstants.semestres)
+              ChoiceChip(
+                label: Text('$s.º'),
+                selected: filtros.semestre == s,
+                onSelected: (bool sel) => onSemestreCambiado(sel ? s : null),
+              ),
+          ],
+        ),
+        const _Titulo('Turno'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: <Widget>[
+            ChoiceChip(
+              avatar: const Icon(Icons.wb_sunny_outlined, size: 18),
+              label: const Text('Matutino'),
+              selected: filtros.turno == Turno.matutino,
+              onSelected: (bool sel) => onTurnoCambiado(sel ? Turno.matutino : null),
+            ),
+            ChoiceChip(
+              avatar: const Icon(Icons.nights_stay_outlined, size: 18),
+              label: const Text('Vespertino'),
+              selected: filtros.turno == Turno.vespertino,
+              onSelected: (bool sel) =>
+                  onTurnoCambiado(sel ? Turno.vespertino : null),
+            ),
+          ],
+        ),
+        const _Titulo('Tipo de ETS'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: <Widget>[
+            ChoiceChip(
+              label: const Text('Ordinario'),
+              selected: filtros.tipoPeriodo == TipoPeriodoEts.ordinario,
+              onSelected: (bool sel) =>
+                  onTipoPeriodoCambiado(sel ? TipoPeriodoEts.ordinario : null),
+            ),
+            ChoiceChip(
+              label: const Text('Especial'),
+              selected: filtros.tipoPeriodo == TipoPeriodoEts.especial,
+              onSelected: (bool sel) =>
+                  onTipoPeriodoCambiado(sel ? TipoPeriodoEts.especial : null),
+            ),
+          ],
         ),
       ],
-      onChanged: widget.onSemestreCambiado,
+    );
+  }
+}
+
+class _Titulo extends StatelessWidget {
+  const _Titulo(this.texto);
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Text(
+        texto,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+      ),
+    );
+  }
+}
+
+/// Filtros activos como chips que se pueden quitar uno por uno.
+class ChipsFiltrosActivos extends StatelessWidget {
+  const ChipsFiltrosActivos({
+    super.key,
+    required this.filtros,
+    required this.carreras,
+    required this.onQuitarCarrera,
+    required this.onQuitarSemestre,
+    required this.onQuitarTurno,
+    required this.onQuitarTipoPeriodo,
+  });
+
+  final FiltrosExamen filtros;
+  final List<Carrera> carreras;
+  final VoidCallback onQuitarCarrera;
+  final VoidCallback onQuitarSemestre;
+  final VoidCallback onQuitarTurno;
+  final VoidCallback onQuitarTipoPeriodo;
+
+  @override
+  Widget build(BuildContext context) {
+    if (contarFiltrosActivos(filtros) == 0) {
+      return const SizedBox.shrink();
+    }
+    String claveCarrera = filtros.carreraId ?? '';
+    for (final Carrera c in carreras) {
+      if (c.id == filtros.carreraId) {
+        claveCarrera = c.clave;
+        break;
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: <Widget>[
+          if (filtros.carreraId != null)
+            InputChip(label: Text(claveCarrera), onDeleted: onQuitarCarrera),
+          if (filtros.semestre != null)
+            InputChip(
+              label: Text('${filtros.semestre}.º semestre'),
+              onDeleted: onQuitarSemestre,
+            ),
+          if (filtros.turno != null)
+            InputChip(label: Text(filtros.turno!.etiqueta), onDeleted: onQuitarTurno),
+          if (filtros.tipoPeriodo != null)
+            InputChip(
+              label: Text(filtros.tipoPeriodo!.etiqueta),
+              onDeleted: onQuitarTipoPeriodo,
+            ),
+        ],
+      ),
     );
   }
 }

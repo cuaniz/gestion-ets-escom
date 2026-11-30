@@ -18,6 +18,9 @@ class ExamenModel extends Examen {
     super.tipoPeriodo = TipoPeriodoEts.ordinario,
     super.academia = '',
     super.indicaciones = '',
+    super.proyectoUrl = '',
+    super.guiaUrl = '',
+    super.notaProfesor = '',
   });
 
   /// Construye el modelo a partir del JSON devuelto por el backend.
@@ -38,6 +41,9 @@ class ExamenModel extends Examen {
       ),
       academia: json['academia'] as String? ?? '',
       indicaciones: json['indicaciones'] as String? ?? '',
+      proyectoUrl: json['proyectoUrl'] as String? ?? '',
+      guiaUrl: json['guiaUrl'] as String? ?? '',
+      notaProfesor: json['notaProfesor'] as String? ?? '',
     );
   }
 
@@ -57,6 +63,9 @@ class ExamenModel extends Examen {
       'tipoPeriodo': tipoPeriodo.etiqueta,
       'academia': academia,
       'indicaciones': indicaciones,
+      'proyectoUrl': proyectoUrl,
+      'guiaUrl': guiaUrl,
+      'notaProfesor': notaProfesor,
     };
   }
 
@@ -76,6 +85,9 @@ class ExamenModel extends Examen {
       'tipo_periodo': tipoPeriodo.etiqueta,
       'academia': academia,
       'indicaciones': indicaciones,
+      'proyecto_url': proyectoUrl,
+      'guia_url': guiaUrl,
+      'nota_profesor': notaProfesor,
     };
   }
 
@@ -96,6 +108,9 @@ class ExamenModel extends Examen {
       ),
       academia: fila['academia'] as String? ?? '',
       indicaciones: fila['indicaciones'] as String? ?? '',
+      proyectoUrl: fila['proyecto_url'] as String? ?? '',
+      guiaUrl: fila['guia_url'] as String? ?? '',
+      notaProfesor: fila['nota_profesor'] as String? ?? '',
     );
   }
 
@@ -114,6 +129,9 @@ class ExamenModel extends Examen {
       tipoPeriodo: examen.tipoPeriodo,
       academia: examen.academia,
       indicaciones: examen.indicaciones,
+      proyectoUrl: examen.proyectoUrl,
+      guiaUrl: examen.guiaUrl,
+      notaProfesor: examen.notaProfesor,
     );
   }
 }
