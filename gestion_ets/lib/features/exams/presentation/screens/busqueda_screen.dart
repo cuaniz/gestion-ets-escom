@@ -3,15 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failures.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
-import '../../../../core/widgets/marca_ipn.dart';
 import '../../../catalogs/domain/entities/carrera.dart';
 import '../../../catalogs/presentation/providers/catalogo_provider.dart';
-import '../../../ets_process/domain/entities/ets_proceso_models.dart';
-import '../../../ets_process/domain/services/calculadora_ets.dart';
-import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
 import '../../../export/domain/ics_export_service.dart';
 import '../../../export/domain/pdf_export_service.dart';
 import '../../../favorites/presentation/providers/favoritos_provider.dart';
@@ -23,13 +18,11 @@ import '../widgets/lista_materias_agrupadas.dart';
 import '../widgets/tabla_resultados_examenes.dart';
 import 'examen_detalle_screen.dart';
 
-/// Pantalla principal de **consulta**: buscar exámenes, alternar entre vista de
-/// tarjetas o tabla dinámica, consultar la convocatoria vigente y exportar el
-/// calendario (PDF / .ics).
+/// Pantalla de **consulta de la oferta**: buscar exámenes por materia, carrera
+/// o semestre, verlos agrupados por materia (o en tabla) y exportar los
+/// resultados (PDF / .ics). La convocatoria vigente se muestra en Inicio.
 class BusquedaScreen extends ConsumerStatefulWidget {
-  const BusquedaScreen({super.key, this.onIrAGuia});
-
-  final VoidCallback? onIrAGuia;
+  const BusquedaScreen({super.key});
 
   @override
   ConsumerState<BusquedaScreen> createState() => _BusquedaScreenState();
@@ -78,7 +71,6 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
         ref.watch(resultadosBusquedaProvider);
     final List<Carrera> carreras =
         ref.watch(carrerasCatalogoProvider).valueOrNull ?? const <Carrera>[];
-    final ConvocatoriaEts convocatoria = ref.watch(convocatoriaEtsProvider);
     final Set<String> favoritos =
         ref.watch(favoritosExamenesProvider).valueOrNull ?? const <String>{};
 
@@ -100,29 +92,7 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 16,
-        title: Row(
-          children: <Widget>[
-            const InsigniaEscom(altura: 30),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Text('Gestión de ETS'),
-                Text(
-                  'ESCOM · IPN',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0.6,
-                    color: Colors.white.withValues(alpha: 0.88),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+        title: const Text('Buscar ETS'),
         actions: <Widget>[
           if (visibles.isNotEmpty) _menuResultados(context, visibles),
           const SizedBox(width: 4),
@@ -142,7 +112,6 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
           controller: _scroll,
           padding: const EdgeInsets.only(bottom: 24),
           children: <Widget>[
-            _tarjetaConvocatoria(context, convocatoria),
             CampoBusquedaEts(
               filtros: filtros,
               onUnidadCambiada: notificadorFiltros.escribirUnidadAprendizaje,
@@ -164,92 +133,6 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
               _inicioSinBusqueda(context, carreras, resultados),
           ],
         ),
-      ),
-    );
-  }
-
-  /// Convocatoria vigente como línea de tiempo de tres pasos, con acceso a la
-  /// guía del trámite.
-  Widget _tarjetaConvocatoria(
-    BuildContext context,
-    ConvocatoriaEts convocatoria,
-  ) {
-    Widget paso(IconData icono, String titulo, String fechas) {
-      return Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Icon(icono, color: Colors.white, size: 18),
-            const SizedBox(height: 4),
-            Text(
-              titulo,
-              style: const TextStyle(
-                color: Color(0xD9FFFFFF),
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            Text(
-              fechas,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-      decoration: BoxDecoration(
-        gradient: AppTheme.gradienteEscom,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  convocatoria.periodo,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              if (widget.onIrAGuia != null)
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: Colors.white),
-                  onPressed: widget.onIrAGuia,
-                  child: const Text('¿Cómo inscribirme?'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              paso(Icons.how_to_reg_outlined, 'Registro SAES',
-                  convocatoria.fechasRegistroSaes),
-              paso(Icons.payments_outlined, 'Pago y validación',
-                  convocatoria.fechasPagoValidacion),
-              paso(Icons.edit_note_rounded, 'Aplicación',
-                  convocatoria.fechasAplicacion),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${CalculadoraEts.formatearPesos(convocatoria.costoPorExamen)} por ETS',
-            style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: 12),
-          ),
-        ],
       ),
     );
   }

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../agenda/presentation/screens/agenda_screen.dart';
 import '../../../ets_process/presentation/screens/guia_ets_screen.dart';
 import '../../../exams/presentation/screens/busqueda_screen.dart';
 import '../../../profile/presentation/screens/perfil_screen.dart';
+import 'inicio_screen.dart';
 
-/// Cascarón del **Módulo Público**: agrupa el Buscador Inteligente, Mis ETS,
-/// la Guía ETS oficial del IPN/ESCOM y Mi Perfil (cuenta, avatar y preferencias)
-/// tras una barra de navegación inferior Material 3.
+/// Cascarón del **Módulo Público**: Inicio (resumen y agenda de Mis ETS),
+/// Buscador, Guía ETS oficial del IPN/ESCOM y Mi Perfil, tras una barra de
+/// navegación inferior Material 3.
 class InicioShell extends StatefulWidget {
   const InicioShell({super.key});
 
@@ -16,7 +16,11 @@ class InicioShell extends StatefulWidget {
 }
 
 class _InicioShellState extends State<InicioShell> {
-  int _indiceSeleccionado = 0;
+  static const int _tabInicio = 0;
+  static const int _tabBuscar = 1;
+  static const int _tabGuia = 2;
+
+  int _indiceSeleccionado = _tabInicio;
 
   void _cambiarTab(int indice) {
     setState(() => _indiceSeleccionado = indice);
@@ -25,11 +29,11 @@ class _InicioShellState extends State<InicioShell> {
   @override
   Widget build(BuildContext context) {
     final List<Widget> pantallas = <Widget>[
-      BusquedaScreen(onIrAGuia: () => _cambiarTab(2)),
-      AgendaScreen(
-        onIrABuscar: () => _cambiarTab(0),
-        onIrAGuia: () => _cambiarTab(2),
+      InicioScreen(
+        onIrABuscar: () => _cambiarTab(_tabBuscar),
+        onIrAGuia: () => _cambiarTab(_tabGuia),
       ),
+      const BusquedaScreen(),
       const GuiaEtsScreen(),
       const PerfilScreen(),
     ];
@@ -44,14 +48,14 @@ class _InicioShellState extends State<InicioShell> {
         onDestinationSelected: _cambiarTab,
         destinations: const <Widget>[
           NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Inicio',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.search_outlined),
             selectedIcon: Icon(Icons.search_rounded),
             label: 'Buscar',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month_rounded),
-            label: 'Mis ETS',
           ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
