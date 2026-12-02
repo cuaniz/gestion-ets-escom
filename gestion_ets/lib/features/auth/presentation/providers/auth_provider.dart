@@ -1,11 +1,11 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'dart:async';
 
-import '../../../../core/di/injection_container.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/di/dependencias_providers.dart';
 import '../../../../core/error/error_mapper.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/security/jwt_token_service.dart';
-import '../../data/datasources/auth_local_datasource.dart';
 import '../../domain/entities/usuario.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/usecases/actualizar_perfil_usecase.dart';
@@ -13,24 +13,28 @@ import '../../domain/usecases/login_usecase.dart';
 import '../../domain/usecases/recuperar_contrasena_usecase.dart';
 import '../../domain/usecases/registrar_usuario_usecase.dart';
 
-part 'auth_provider.g.dart';
-
 /// Estado de autenticación global, expresado como `AsyncValue<Usuario?>`:
 /// - `loading` → validando credenciales / recuperando sesión JWT.
 /// - `data(null)` → sin sesión activa.
 /// - `data(Usuario)` → sesión autenticada con token JWT vigente.
 /// - `error` → la última operación falló (credenciales, validación, red).
-@riverpod
-class SesionAuth extends _$SesionAuth {
-  AuthRepository get _repositorio => sl<AuthRepository>();
-  LoginUseCase get _login => sl<LoginUseCase>();
-  RegistrarUsuarioUseCase get _registrar => sl<RegistrarUsuarioUseCase>();
-  RecuperarContrasenaUseCase get _recuperar => sl<RecuperarContrasenaUseCase>();
-  ActualizarPerfilUseCase get _actualizarPerfil => sl<ActualizarPerfilUseCase>();
+final AutoDisposeAsyncNotifierProvider<SesionAuth, Usuario?>
+    sesionAuthProvider =
+    AsyncNotifierProvider.autoDispose<SesionAuth, Usuario?>(SesionAuth.new);
+
+class SesionAuth extends AutoDisposeAsyncNotifier<Usuario?> {
+  AuthRepository get _repositorio => ref.read(authRepositoryProvider);
+  LoginUseCase get _login => ref.read(loginUseCaseProvider);
+  RegistrarUsuarioUseCase get _registrar =>
+      ref.read(registrarUsuarioUseCaseProvider);
+  RecuperarContrasenaUseCase get _recuperar =>
+      ref.read(recuperarContrasenaUseCaseProvider);
+  ActualizarPerfilUseCase get _actualizarPerfil =>
+      ref.read(actualizarPerfilUseCaseProvider);
 
   @override
   FutureOr<Usuario?> build() {
-    return _repositorio.obtenerSesionActual();
+    return ref.watch(authRepositoryProvider).obtenerSesionActual();
   }
 
   Future<void> iniciarSesion({
@@ -74,7 +78,7 @@ class SesionAuth extends _$SesionAuth {
     required String respuestaSeguridad,
   }) async {
     try {
-      await sl<AuthLocalDataSource>().registrarUsuarioLocal(
+      await ref.read(authLocalDataSourceProvider).registrarUsuarioLocal(
         nombreCompleto: nombreCompleto,
         correo: correo,
         contrasenaPlana: contrasena,
@@ -142,17 +146,17 @@ class SesionAuth extends _$SesionAuth {
 }
 
 /// Atajo para conocer si hay una sesión activa.
-@riverpod
-bool haySesionActiva(Ref ref) {
+final AutoDisposeProvider<bool> haySesionActivaProvider =
+    Provider.autoDispose<bool>((Ref ref) {
   final AsyncValue<Usuario?> sesion = ref.watch(sesionAuthProvider);
   return sesion.valueOrNull != null;
-}
+});
 
 /// Metadatos del JWT vigente (almacenado en Android Keystore) para el perfil.
 final FutureProvider<TokenInfo?> tokenSesionInfoProvider =
     FutureProvider<TokenInfo?>((Ref ref) {
   ref.watch(sesionAuthProvider);
-  return sl<JwtTokenService>().inspeccionarTokenActual();
+  return ref.watch(jwtTokenServiceProvider).inspeccionarTokenActual();
 });
 
 final Provider<String?> idCuentaActivaProvider = Provider<String?>(
@@ -162,4 +166,5 @@ final Provider<String?> idCuentaActivaProvider = Provider<String?>(
 
 final FutureProvider<bool> existeAdministradorDemoProvider =
     FutureProvider<bool>(
-        (Ref ref) => sl<UsuariosLocalStore>().tieneCuentaAdministrativa());
+        (Ref ref) =>
+            ref.watch(usuariosLocalStoreProvider).tieneCuentaAdministrativa());

@@ -24,16 +24,11 @@ class CatalogoRepositoryImpl implements CatalogoRepository {
 
   @override
   Future<List<Carrera>> obtenerCarreras() async {
+    // Solo caché local; la red se usa en [sincronizar].
     try {
-      final List<CarreraModel> remotas = await _remoto.obtenerCarreras();
-      await _local.reemplazarCarreras(remotas);
-      return remotas;
-    } on Exception {
-      try {
-        return await _local.obtenerCarreras();
-      } on Exception catch (error) {
-        throw mapearAFailure(error);
-      }
+      return await _local.obtenerCarreras();
+    } on Exception catch (error) {
+      throw mapearAFailure(error);
     }
   }
 
@@ -87,16 +82,11 @@ class CatalogoRepositoryImpl implements CatalogoRepository {
 
   @override
   Future<List<Salon>> obtenerSalones() async {
+    // Solo caché local; la red se usa en [sincronizar].
     try {
-      final List<SalonModel> remotos = await _remoto.obtenerSalones();
-      await _local.reemplazarSalones(remotos);
-      return remotos;
-    } on Exception {
-      try {
-        return await _local.obtenerSalones();
-      } on Exception catch (error) {
-        throw mapearAFailure(error);
-      }
+      return await _local.obtenerSalones();
+    } on Exception catch (error) {
+      throw mapearAFailure(error);
     }
   }
 

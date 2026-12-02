@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/di/injection_container.dart';
+import '../../../../core/di/dependencias_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/ets_proceso_local_datasource.dart';
 import '../../domain/entities/ets_proceso_models.dart';
 
-EtsProcesoLocalDataSource get _local => sl<EtsProcesoLocalDataSource>();
 
 /// Convocatoria vigente de ETS en ESCOM-IPN (editable desde el módulo admin).
 final NotifierProvider<ConvocatoriaEtsNotifier, ConvocatoriaEts>
@@ -16,6 +15,9 @@ final NotifierProvider<ConvocatoriaEtsNotifier, ConvocatoriaEts>
 );
 
 class ConvocatoriaEtsNotifier extends Notifier<ConvocatoriaEts> {
+  EtsProcesoLocalDataSource get _local =>
+      ref.read(etsProcesoLocalDataSourceProvider);
+
   @override
   ConvocatoriaEts build() => _local.leerConvocatoria();
 
@@ -38,6 +40,9 @@ final NotifierProvider<ChecklistEtsNotifier, Map<String, bool>>
 );
 
 class ChecklistEtsNotifier extends Notifier<Map<String, bool>> {
+  EtsProcesoLocalDataSource get _local =>
+      ref.read(etsProcesoLocalDataSourceProvider);
+
   @override
   Map<String, bool> build() {
     final String? cuentaId = ref.watch(idCuentaActivaProvider);
@@ -75,6 +80,9 @@ final NotifierProvider<SeguimientoEtsNotifier, Map<String, SeguimientoExamen>>
 );
 
 class SeguimientoEtsNotifier extends Notifier<Map<String, SeguimientoExamen>> {
+  EtsProcesoLocalDataSource get _local =>
+      ref.read(etsProcesoLocalDataSourceProvider);
+
   @override
   Map<String, SeguimientoExamen> build() {
     final String? cuentaId = ref.watch(idCuentaActivaProvider);
@@ -123,6 +131,9 @@ final NotifierProvider<PerfilAlumnoNotifier, PerfilAlumnoEts>
 );
 
 class PerfilAlumnoNotifier extends Notifier<PerfilAlumnoEts> {
+  EtsProcesoLocalDataSource get _local =>
+      ref.read(etsProcesoLocalDataSourceProvider);
+
   @override
   PerfilAlumnoEts build() => _local.leerPerfilAlumno();
 
@@ -140,6 +151,9 @@ final NotifierProvider<AnticipacionRecordatorioNotifier, int>
 );
 
 class AnticipacionRecordatorioNotifier extends Notifier<int> {
+  EtsProcesoLocalDataSource get _local =>
+      ref.read(etsProcesoLocalDataSourceProvider);
+
   @override
   int build() => _local.leerAnticipacionHoras();
 
@@ -154,6 +168,9 @@ final NotifierProvider<TemaModoNotifier, ThemeMode> temaModoProvider =
     NotifierProvider<TemaModoNotifier, ThemeMode>(TemaModoNotifier.new);
 
 class TemaModoNotifier extends Notifier<ThemeMode> {
+  EtsProcesoLocalDataSource get _local =>
+      ref.read(etsProcesoLocalDataSourceProvider);
+
   @override
   ThemeMode build() => _local.leerModoTema();
 
@@ -171,6 +188,9 @@ final NotifierProvider<NotificacionesActivasNotifier, bool>
 );
 
 class NotificacionesActivasNotifier extends Notifier<bool> {
+  EtsProcesoLocalDataSource get _local =>
+      ref.read(etsProcesoLocalDataSourceProvider);
+
   @override
   bool build() => _local.leerNotificacionesActivas();
 

@@ -9,7 +9,7 @@ import '../models/usuario_model.dart';
 /// Implementación *offline-first* de [AuthRepository]:
 /// - Intenta operar con el backend HTTPS (con JWT) cuando está disponible.
 /// - Si no hay conexión o backend activo, opera de forma íntegra y segura
-///   contra SQLite (`SHA-256 + sal`) y emite/verifica un JWT local en Android
+///   contra SQLite (hash `PBKDF2-HMAC-SHA256 + sal`) y emite/verifica un JWT local en Android
 ///   Keystore (`SecureStorageService` + `JwtTokenService`).
 class AuthRepositoryImpl implements AuthRepository {
   const AuthRepositoryImpl({

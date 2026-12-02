@@ -9,7 +9,8 @@ import '../models/examen_model.dart';
 
 /// Implementación *offline-first* de [ExamenRepository].
 ///
-/// - Las consultas (`buscarExamenes`, `obtenerPorId`) leen siempre de sqflite.
+/// - Las consultas (`buscarExamenes`, `obtenerTodos`, `obtenerPorId`) leen
+///   siempre de sqflite, sin tocar la red.
 /// - Altas, cambios y bajas van primero al backend; solo si el backend **no
 ///   está disponible** (ver [esFallaDeConexion]) se guardan localmente como
 ///   pendientes. Un rechazo del servidor se propaga como [Failure].
@@ -36,11 +37,9 @@ class ExamenRepositoryImpl implements ExamenRepository {
 
   @override
   Future<List<Examen>> obtenerTodos() async {
-    try {
-      await sincronizar();
-    } on Failure {
-      // Sin conexión o backend caído: se continúa con la caché local.
-    }
+    // Solo caché local: la red se usa únicamente en [sincronizar], que la
+    // capa de presentación ejecuta una vez al abrir la app y al refrescar.
+    // Así ninguna pantalla espera el timeout del backend para mostrarse.
     try {
       return await _local.obtenerTodos();
     } on Exception catch (error) {

@@ -124,7 +124,7 @@ class AppDatabase {
   }
 
   /// Tabla local de **usuarios registrados** (autenticación offline-first con
-  /// contraseñas y respuestas de seguridad encriptadas con SHA-256 + sal).
+  /// contraseñas y respuestas de seguridad guardadas como hash PBKDF2 con sal).
   static Future<void> _crearTablaUsuarios(Database db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS ${AppConstants.tableUsuarios} (

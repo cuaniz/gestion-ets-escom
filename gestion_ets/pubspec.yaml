@@ -19,9 +19,9 @@ dependencies:
   # UI
   cupertino_icons: ^1.0.8
 
-  # Gestión de estado — Riverpod con sintaxis de anotaciones (@riverpod)
+  # Gestión de estado — Riverpod (providers declarados a mano, sin
+  # generación de código: no hace falta ejecutar build_runner)
   flutter_riverpod: ^2.6.1
-  riverpod_annotation: ^2.6.1
 
   # Persistencia local (offline-first) y favoritos
   sqflite: ^2.4.1
@@ -54,7 +54,7 @@ dependencies:
   share_plus: ^10.1.4
   path_provider: ^2.1.5
 
-  # Encriptación de contraseñas (login seguro)
+  # Hash de contraseñas (PBKDF2-HMAC-SHA256) y firma HMAC del JWT local
   crypto: ^3.0.6
 
 dev_dependencies:
@@ -64,9 +64,7 @@ dev_dependencies:
   # Obligatorio: análisis estático sin warnings
   flutter_lints: ^5.0.0
 
-  # Generación de código para Riverpod anotado
-  build_runner: ^2.4.13
-  riverpod_generator: ^2.6.3
+  # Reglas de buenas prácticas de Riverpod (`dart run custom_lint`)
   riverpod_lint: ^2.6.3
   custom_lint: ^0.7.0
 

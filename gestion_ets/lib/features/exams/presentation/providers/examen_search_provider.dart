@@ -1,20 +1,23 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'dart:async';
 
-import '../../../../core/di/injection_container.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/di/dependencias_providers.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/examen.dart';
 import '../../domain/repositories/examen_repository.dart';
-import '../../domain/usecases/buscar_examenes_usecase.dart';
-
-part 'examen_search_provider.g.dart';
 
 /// Estado de los filtros del **Buscador Inteligente** (Carrera, Semestre y
 /// Unidad de Aprendizaje). Mantenerlo en su propio `Notifier` permite que la
 /// pantalla de búsqueda y la tabla de resultados reaccionen de forma
 /// independiente y reactiva, sin usar `setState`.
-@riverpod
-class FiltrosBusqueda extends _$FiltrosBusqueda {
+final AutoDisposeNotifierProvider<FiltrosBusqueda, FiltrosExamen>
+    filtrosBusquedaProvider =
+    NotifierProvider.autoDispose<FiltrosBusqueda, FiltrosExamen>(
+  FiltrosBusqueda.new,
+);
+
+class FiltrosBusqueda extends AutoDisposeNotifier<FiltrosExamen> {
   @override
   FiltrosExamen build() => const FiltrosExamen();
 
@@ -51,7 +54,7 @@ class FiltrosBusqueda extends _$FiltrosBusqueda {
 final FutureProvider<DateTime?> sincronizacionExamenesProvider =
     FutureProvider<DateTime?>((Ref ref) async {
   try {
-    await sl<ExamenRepository>().sincronizar();
+    await ref.read(examenRepositoryProvider).sincronizar();
     return DateTime.now();
   } on Failure {
     return null;
@@ -61,16 +64,19 @@ final FutureProvider<DateTime?> sincronizacionExamenesProvider =
 /// Resultados de la búsqueda: se recalculan cada vez que cambian los filtros
 /// consultando **solo la caché local** (rápido y sin red). Cuando termina la
 /// sincronización en segundo plano se vuelven a calcular con los datos nuevos.
-@riverpod
-class ResultadosBusqueda extends _$ResultadosBusqueda {
-  BuscarExamenesUseCase get _buscar => sl<BuscarExamenesUseCase>();
+final AutoDisposeAsyncNotifierProvider<ResultadosBusqueda, List<Examen>>
+    resultadosBusquedaProvider =
+    AsyncNotifierProvider.autoDispose<ResultadosBusqueda, List<Examen>>(
+  ResultadosBusqueda.new,
+);
 
+class ResultadosBusqueda extends AutoDisposeAsyncNotifier<List<Examen>> {
   @override
   FutureOr<List<Examen>> build() {
     // Al terminar la sincronización este provider se reconstruye solo.
     ref.watch(sincronizacionExamenesProvider);
     final FiltrosExamen filtros = ref.watch(filtrosBusquedaProvider);
-    return _buscar.ejecutar(filtros);
+    return ref.watch(buscarExamenesUseCaseProvider).ejecutar(filtros);
   }
 
   /// Jalar para refrescar: fuerza una nueva sincronización con el backend.
@@ -82,7 +88,7 @@ class ResultadosBusqueda extends _$ResultadosBusqueda {
 
 /// Detalle de un examen específico — usado por la pantalla de detalle /
 /// exportación individual y por el flujo de recordatorios.
-@riverpod
-Future<Examen> examenPorId(Ref ref, String id) {
-  return sl<ExamenRepository>().obtenerPorId(id);
-}
+final AutoDisposeFutureProviderFamily<Examen, String> examenPorIdProvider =
+    FutureProvider.autoDispose.family<Examen, String>(
+  (Ref ref, String id) => ref.watch(examenRepositoryProvider).obtenerPorId(id),
+);

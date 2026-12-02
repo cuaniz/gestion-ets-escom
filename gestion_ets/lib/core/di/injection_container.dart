@@ -13,12 +13,10 @@ import '../../features/catalogs/data/datasources/catalogo_local_datasource.dart'
 import '../../features/catalogs/data/datasources/catalogo_remote_datasource.dart';
 import '../../features/catalogs/data/repositories/catalogo_repository_impl.dart';
 import '../../features/catalogs/domain/repositories/catalogo_repository.dart';
-import '../../features/ets_process/data/ets_proceso_local_datasource.dart';
 import '../../features/exams/data/datasources/examen_local_datasource.dart';
 import '../../features/exams/data/datasources/examen_remote_datasource.dart';
 import '../../features/exams/data/repositories/examen_repository_impl.dart';
 import '../../features/exams/domain/repositories/examen_repository.dart';
-import '../../features/exams/domain/usecases/buscar_examenes_usecase.dart';
 import '../../features/export/domain/calendario_telefono_service.dart';
 import '../../features/notifications/domain/notificacion_service.dart';
 import '../local/app_database.dart';
@@ -30,8 +28,10 @@ import '../security/secure_storage_service.dart';
 
 /// Contenedor de inyección de dependencias (`get_it`).
 ///
-/// Desacopla la construcción de servicios, datasources, repositorios y
-/// casos de uso de los `widgets`/`providers` que los consumen.
+/// Es la **raíz de composición**: construye una sola vez los servicios,
+/// datasources, repositorios y casos de uso. La capa de presentación no lo
+/// usa directamente: accede a estas piezas mediante los providers de
+/// `dependencias_providers.dart`, que se pueden sustituir en las pruebas.
 final GetIt sl = GetIt.instance;
 
 Future<void> inicializarDependencias() async {
@@ -84,7 +84,6 @@ Future<void> inicializarDependencias() async {
   sl.registerLazySingleton<ExamenRepository>(
     () => ExamenRepositoryImpl(remoto: sl(), local: sl()),
   );
-  sl.registerLazySingleton<BuscarExamenesUseCase>(() => BuscarExamenesUseCase(sl()));
 
   // --- Feature: catalogs ---
   sl.registerLazySingleton<CatalogoRemoteDataSource>(() => CatalogoRemoteDataSource(sl()));
@@ -96,9 +95,6 @@ Future<void> inicializarDependencias() async {
   // --- Calendario y trámite ETS ---
   sl.registerLazySingleton<CalendarioTelefonoService>(
     () => CalendarioTelefonoService(sl<SharedPreferences>()),
-  );
-  sl.registerLazySingleton<EtsProcesoLocalDataSource>(
-    () => EtsProcesoLocalDataSource(sl<SharedPreferences>()),
   );
 
   // --- Siembra de catálogos y exámenes ESCOM (sin credenciales hardcoded) ---

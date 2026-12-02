@@ -114,7 +114,7 @@ class ConfiguracionScreen extends ConsumerWidget {
                   ? 'Token JWT cifrado con AES-256-GCM en Android Keystore · '
                       'vigente hasta ${DateFormatter.fechaCorta(tokenInfo.expiraEn.toLocal())} '
                       '(${tokenInfo.esLocal ? 'HS256 local' : 'servidor HTTPS'})'
-                  : 'Las contraseñas se guardan como hash SHA-256 con sal '
+                  : 'Las contraseñas se guardan como hash PBKDF2 con sal '
                       'aleatoria, nunca en texto plano.',
             ),
           ),

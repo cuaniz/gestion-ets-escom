@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gestion_ets/core/di/injection_container.dart';
+import 'package:gestion_ets/core/di/dependencias_providers.dart';
 import 'package:gestion_ets/features/auth/domain/entities/usuario.dart';
 import 'package:gestion_ets/features/auth/presentation/providers/auth_provider.dart';
 import 'package:gestion_ets/features/auth/presentation/widgets/login_form.dart';
 import 'package:gestion_ets/features/catalogs/domain/entities/carrera.dart';
 import 'package:gestion_ets/features/catalogs/domain/entities/salon.dart';
 import 'package:gestion_ets/features/catalogs/domain/repositories/catalogo_repository.dart';
-import 'package:gestion_ets/features/ets_process/data/ets_proceso_local_datasource.dart';
 import 'package:gestion_ets/features/ets_process/presentation/providers/ets_proceso_provider.dart';
 import 'package:gestion_ets/features/exams/domain/entities/examen.dart';
 import 'package:gestion_ets/features/exams/domain/repositories/examen_repository.dart';
-import 'package:gestion_ets/features/exams/domain/usecases/buscar_examenes_usecase.dart';
 import 'package:gestion_ets/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -104,19 +102,15 @@ void main() {
     testWidgets('el login abre el destino de ${rol.etiqueta}', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final ExamenRepository examenes = _OfertaVacia();
-      sl.registerSingleton<SharedPreferences>(prefs);
-      sl.registerSingleton<EtsProcesoLocalDataSource>(
-          EtsProcesoLocalDataSource(prefs));
-      sl.registerSingleton<ExamenRepository>(examenes);
-      sl.registerSingleton<BuscarExamenesUseCase>(
-          BuscarExamenesUseCase(examenes));
-      sl.registerSingleton<CatalogoRepository>(_CatalogosVacios());
-      addTearDown(sl.reset);
 
+      // Las dependencias se sustituyen con overrides de Riverpod: no hace
+      // falta registrar nada en get_it.
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            preferenciasProvider.overrideWithValue(prefs),
+            examenRepositoryProvider.overrideWithValue(_OfertaVacia()),
+            catalogoRepositoryProvider.overrideWithValue(_CatalogosVacios()),
             sesionAuthProvider.overrideWith(() => _SesionSinCuenta(rol)),
             temaModoProvider.overrideWith(_TemaClaro.new),
           ],

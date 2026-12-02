@@ -1,20 +1,42 @@
-import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'dart:async';
 
-import '../../../../core/di/injection_container.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/di/dependencias_providers.dart';
+import '../../../../core/error/failures.dart';
 import '../../domain/entities/carrera.dart';
 import '../../domain/entities/salon.dart';
 import '../../domain/repositories/catalogo_repository.dart';
 
-part 'catalogo_provider.g.dart';
-
-CatalogoRepository get _repositorio => sl<CatalogoRepository>();
+/// Sincronización de catálogos con el backend. Se ejecuta una sola vez
+/// mientras la app está abierta (igual que la de exámenes); las consultas
+/// leen siempre la caché local. Devuelve `null` si no hubo conexión.
+final FutureProvider<DateTime?> sincronizacionCatalogosProvider =
+    FutureProvider<DateTime?>((Ref ref) async {
+  try {
+    await ref.read(catalogoRepositoryProvider).sincronizar();
+    return DateTime.now();
+  } on Failure {
+    return null;
+  }
+});
 
 /// Catálogo de Carreras — consultado por el buscador público (filtros) y
 /// administrado (alta/edición/baja) desde el panel administrativo.
-@riverpod
-class CarrerasCatalogo extends _$CarrerasCatalogo {
+final AutoDisposeAsyncNotifierProvider<CarrerasCatalogo, List<Carrera>>
+    carrerasCatalogoProvider =
+    AsyncNotifierProvider.autoDispose<CarrerasCatalogo, List<Carrera>>(
+  CarrerasCatalogo.new,
+);
+
+class CarrerasCatalogo extends AutoDisposeAsyncNotifier<List<Carrera>> {
+  CatalogoRepository get _repositorio => ref.read(catalogoRepositoryProvider);
+
   @override
-  FutureOr<List<Carrera>> build() => _repositorio.obtenerCarreras();
+  FutureOr<List<Carrera>> build() {
+    ref.watch(sincronizacionCatalogosProvider);
+    return ref.watch(catalogoRepositoryProvider).obtenerCarreras();
+  }
 
   Future<void> crear(Carrera carrera) =>
       _mutarYRefrescar(() => _repositorio.crearCarrera(carrera));
@@ -38,10 +60,20 @@ class CarrerasCatalogo extends _$CarrerasCatalogo {
 }
 
 /// Catálogo de Edificios/Salones — análogo al de Carreras.
-@riverpod
-class SalonesCatalogo extends _$SalonesCatalogo {
+final AutoDisposeAsyncNotifierProvider<SalonesCatalogo, List<Salon>>
+    salonesCatalogoProvider =
+    AsyncNotifierProvider.autoDispose<SalonesCatalogo, List<Salon>>(
+  SalonesCatalogo.new,
+);
+
+class SalonesCatalogo extends AutoDisposeAsyncNotifier<List<Salon>> {
+  CatalogoRepository get _repositorio => ref.read(catalogoRepositoryProvider);
+
   @override
-  FutureOr<List<Salon>> build() => _repositorio.obtenerSalones();
+  FutureOr<List<Salon>> build() {
+    ref.watch(sincronizacionCatalogosProvider);
+    return ref.watch(catalogoRepositoryProvider).obtenerSalones();
+  }
 
   Future<void> crear(Salon salon) =>
       _mutarYRefrescar(() => _repositorio.crearSalon(salon));

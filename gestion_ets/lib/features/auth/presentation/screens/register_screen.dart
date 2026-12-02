@@ -228,7 +228,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         onFieldSubmitted: (_) => _registrar(),
                         decoration: const InputDecoration(
                           labelText: 'Respuesta de seguridad',
-                          hintText: 'Se guarda encriptada (no distingue mayúsculas)',
+                          hintText: 'Se guarda como hash (no distingue mayúsculas)',
                           prefixIcon: Icon(Icons.key_outlined),
                         ),
                         validator: (String? v) =>

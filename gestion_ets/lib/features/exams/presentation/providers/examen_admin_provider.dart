@@ -1,10 +1,11 @@
-import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'dart:async';
 
-import '../../../../core/di/injection_container.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/di/dependencias_providers.dart';
 import '../../domain/entities/examen.dart';
 import '../../domain/repositories/examen_repository.dart';
-
-part 'examen_admin_provider.g.dart';
+import 'examen_search_provider.dart';
 
 /// `Notifier` que respalda el **CRUD completo de la oferta de exámenes**
 /// del Módulo Administrativo (Altas, Bajas, Cambios y Consultas).
@@ -12,13 +13,20 @@ part 'examen_admin_provider.g.dart';
 /// Cada operación de escritura reconstruye la lista a partir del repositorio
 /// para que la tabla administrativa, el buscador público y el dashboard
 /// permanezcan consistentes entre sí.
-@riverpod
-class ExamenesAdmin extends _$ExamenesAdmin {
-  ExamenRepository get _repositorio => sl<ExamenRepository>();
+final AutoDisposeAsyncNotifierProvider<ExamenesAdmin, List<Examen>>
+    examenesAdminProvider =
+    AsyncNotifierProvider.autoDispose<ExamenesAdmin, List<Examen>>(
+  ExamenesAdmin.new,
+);
+
+class ExamenesAdmin extends AutoDisposeAsyncNotifier<List<Examen>> {
+  ExamenRepository get _repositorio => ref.read(examenRepositoryProvider);
 
   @override
   FutureOr<List<Examen>> build() {
-    return _repositorio.obtenerTodos();
+    // Lee la caché local y se recalcula cuando termina la sincronización.
+    ref.watch(sincronizacionExamenesProvider);
+    return ref.watch(examenRepositoryProvider).obtenerTodos();
   }
 
   Future<void> crear(Examen examen) => _ejecutarYRefrescar(() => _repositorio.crear(examen));

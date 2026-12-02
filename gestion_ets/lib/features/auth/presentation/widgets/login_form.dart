@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Formulario de **Login seguro** con validación en tiempo real
 /// (`AutovalidateMode.onUserInteraction`). Delega la autenticación a
-/// `SesionAuth` (contraseñas encriptadas con SHA-256 + sal y sesión JWT).
+/// `SesionAuth` (contraseñas guardadas como hash PBKDF2 con sal y sesión JWT).
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key, required this.cargando, required this.onEnviar});
 

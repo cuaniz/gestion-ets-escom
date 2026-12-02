@@ -50,14 +50,15 @@ class FiltrosExamen {
 ///
 /// La implementación concreta (capa de datos) decide cómo combinar el
 /// backend remoto con la caché local de sqflite para ofrecer una
-/// experiencia *offline-first*: intenta sincronizar con el servidor y, si no
-/// hay conexión, recurre a los datos guardados localmente.
+/// experiencia *offline-first*: las consultas leen siempre la caché local y
+/// [sincronizar] la actualiza desde el servidor cuando hay conexión.
 abstract interface class ExamenRepository {
   /// Lista la oferta de exámenes aplicando [filtros] (búsqueda inteligente).
   /// Consulta solo la caché local; la red se usa en [sincronizar].
   Future<List<Examen>> buscarExamenes(FiltrosExamen filtros);
 
-  /// Lista completa de exámenes — usada por el panel administrativo.
+  /// Lista completa de exámenes (panel administrativo, agenda). Consulta solo
+  /// la caché local; la red se usa en [sincronizar].
   Future<List<Examen>> obtenerTodos();
 
   Future<Examen> obtenerPorId(String id);

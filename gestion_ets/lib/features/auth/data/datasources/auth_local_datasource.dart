@@ -175,7 +175,7 @@ class InMemoryUsuariosStore implements UsuariosLocalStore {
 }
 
 /// Fuente de datos local de autenticación (offline-first y segura):
-/// - Cuentas y hashes (`SHA-256 + sal`) en SQLite ([UsuariosLocalStore]).
+/// - Cuentas y hashes (`PBKDF2-HMAC-SHA256 + sal`) en SQLite ([UsuariosLocalStore]).
 /// - Sesión activa y token **JWT** cifrados mediante [SecureStorageService]
 ///   (Android Keystore AES-256-GCM) y [JwtTokenService].
 class AuthLocalDataSource {
@@ -246,7 +246,7 @@ class AuthLocalDataSource {
   }
 
   /// Registra una nueva cuenta en SQLite con contraseña y respuesta de
-  /// seguridad encriptadas con sal aleatoria (`PasswordHasher`).
+  /// seguridad guardadas como hash con sal aleatoria (`PasswordHasher`).
   Future<UsuarioModel> registrarUsuarioLocal({
     required String nombreCompleto,
     required String correo,
@@ -282,9 +282,10 @@ class AuthLocalDataSource {
       boleta: boleta.trim(),
       rol: prepararDemo ? RolUsuario.administrador : rol,
       preguntaSeguridad: preguntaSeguridad.trim(),
-      contrasenaEncriptada: PasswordHasher.encriptar(contrasenaPlana),
-      respuestaSeguridadHash:
-          PasswordHasher.encriptar(respuestaSeguridad.trim().toLowerCase()),
+      contrasenaEncriptada: await PasswordHasher.encriptar(contrasenaPlana),
+      respuestaSeguridadHash: await PasswordHasher.encriptar(
+        respuestaSeguridad.trim().toLowerCase(),
+      ),
       creadoEn: DateTime.now().toUtc().toIso8601String(),
     );
     if (prepararDemo) {
@@ -302,7 +303,7 @@ class AuthLocalDataSource {
     String contrasenaPlana,
   ) async {
     final UsuarioModel conHash = usuario.copyWith(
-      contrasenaEncriptada: PasswordHasher.encriptar(contrasenaPlana),
+      contrasenaEncriptada: await PasswordHasher.encriptar(contrasenaPlana),
     );
     final UsuarioModel? existente = await _store.buscarPorId(usuario.id) ??
         await _store.buscarPorIdentificador(usuario.identificadorVisible);
@@ -334,11 +335,23 @@ class AuthLocalDataSource {
     if (usuario == null || usuario.contrasenaEncriptada.isEmpty) {
       return null;
     }
-    final bool ok = PasswordHasher.verificar(
+    final bool ok = await PasswordHasher.verificar(
       contrasenaPlana,
       usuario.contrasenaEncriptada,
     );
-    return ok ? usuario : null;
+    if (!ok) {
+      return null;
+    }
+    // Cuentas creadas con el formato anterior (un solo SHA-256): se vuelve a
+    // calcular el hash con PBKDF2 aprovechando que se conoce la contraseña.
+    if (PasswordHasher.necesitaActualizarse(usuario.contrasenaEncriptada)) {
+      final UsuarioModel actualizado = usuario.copyWith(
+        contrasenaEncriptada: await PasswordHasher.encriptar(contrasenaPlana),
+      );
+      await _store.actualizar(actualizado);
+      return actualizado;
+    }
+    return usuario;
   }
 
   Future<String> obtenerPreguntaSeguridadLocal(String correo) async {
@@ -363,7 +376,7 @@ class AuthLocalDataSource {
     if (usuario == null) {
       throw const NotFoundException('No encontramos una cuenta con ese correo');
     }
-    final bool coincide = PasswordHasher.verificar(
+    final bool coincide = await PasswordHasher.verificar(
       respuestaSeguridad.trim().toLowerCase(),
       usuario.respuestaSeguridadHash,
     );
@@ -373,7 +386,7 @@ class AuthLocalDataSource {
       );
     }
     final UsuarioModel actualizado = usuario.copyWith(
-      contrasenaEncriptada: PasswordHasher.encriptar(nuevaContrasena),
+      contrasenaEncriptada: await PasswordHasher.encriptar(nuevaContrasena),
     );
     await _store.actualizar(actualizado);
     await _jwtService.revocarToken();
@@ -388,7 +401,7 @@ class AuthLocalDataSource {
     if (usuario == null) {
       throw const NotFoundException('No se encontró tu cuenta local');
     }
-    final bool ok = PasswordHasher.verificar(
+    final bool ok = await PasswordHasher.verificar(
       contrasenaActual,
       usuario.contrasenaEncriptada,
     );
@@ -399,7 +412,7 @@ class AuthLocalDataSource {
     }
     await _store.actualizar(
       usuario.copyWith(
-        contrasenaEncriptada: PasswordHasher.encriptar(nuevaContrasena),
+        contrasenaEncriptada: await PasswordHasher.encriptar(nuevaContrasena),
       ),
     );
   }

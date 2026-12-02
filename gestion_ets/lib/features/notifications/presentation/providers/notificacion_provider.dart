@@ -1,20 +1,25 @@
-import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/di/injection_container.dart';
+import '../../../../core/di/dependencias_providers.dart';
 import '../../../exams/domain/entities/examen.dart';
 import '../../domain/notificacion_service.dart';
-
-part 'notificacion_provider.g.dart';
 
 /// `Notifier` que coordina el **recordatorio local** de la fecha de examen.
 ///
 /// Traduce la entidad `Examen` (dominio del feature `exams`) al lenguaje
 /// genérico que entiende [NotificacionService] (id/título/cuerpo/fecha),
 /// evitando acoplar el servicio de notificaciones a otros features.
-@riverpod
-class RecordatorioExamen extends _$RecordatorioExamen {
-  NotificacionService get _servicio => sl<NotificacionService>();
+final AutoDisposeAsyncNotifierProvider<RecordatorioExamen, void>
+    recordatorioExamenProvider =
+    AsyncNotifierProvider.autoDispose<RecordatorioExamen, void>(
+  RecordatorioExamen.new,
+);
+
+class RecordatorioExamen extends AutoDisposeAsyncNotifier<void> {
+  NotificacionService get _servicio => ref.read(notificacionServiceProvider);
 
   @override
   FutureOr<void> build() {}

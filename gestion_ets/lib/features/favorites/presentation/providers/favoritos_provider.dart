@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../../core/di/injection_container.dart';
+import '../../../../core/di/dependencias_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/datasources/favoritos_local_datasource.dart';
 import '../../data/repositories/favoritos_repository_impl.dart';
@@ -28,7 +27,7 @@ final favoritosCuentaActivaProvider = Provider(
 class FavoritosExamenes
     extends AutoDisposeFamilyAsyncNotifier<Set<String>, String?> {
   FavoritosRepository _repositorio(String cuentaId) => FavoritosRepositoryImpl(
-      FavoritosLocalDataSource(sl<SharedPreferences>(), cuentaId));
+      FavoritosLocalDataSource(ref.read(preferenciasProvider), cuentaId));
 
   @override
   FutureOr<Set<String>> build(String? cuentaId) =>

@@ -87,5 +87,4 @@ class AppConstants {
 
   // --- Soporte ---
   static const String correoSoporte = 'soporte.ets@escom.ipn.mx';
-  static const String telefonoSoporte = '+525500000000';
 }

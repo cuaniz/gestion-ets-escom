@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/di/injection_container.dart';
+import '../../../../core/di/dependencias_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../exams/domain/entities/examen.dart';
-import '../../../exams/domain/repositories/examen_repository.dart';
+import '../../../exams/presentation/providers/examen_search_provider.dart';
 import '../../../favorites/presentation/providers/favoritos_provider.dart';
 
 final agendaCuentaActivaProvider =
@@ -24,7 +24,9 @@ final examenesEnCalendarioProvider = FutureProvider.autoDispose
   if (ids.isEmpty) {
     return const <Examen>[];
   }
-  final List<Examen> todos = await sl<ExamenRepository>().obtenerTodos();
+  ref.watch(sincronizacionExamenesProvider);
+  final List<Examen> todos =
+      await ref.watch(examenRepositoryProvider).obtenerTodos();
   return todos.where((Examen e) => ids.contains(e.id)).toList()
     ..sort((Examen a, Examen b) => a.fecha.compareTo(b.fecha));
 });
@@ -33,7 +35,9 @@ final examenesEnCalendarioProvider = FutureProvider.autoDispose
 /// que el calendario no permita navegar fuera del periodo de exámenes.
 /// Devuelve `null` cuando no hay oferta cargada.
 final rangoEtsProvider = FutureProvider.autoDispose<RangoEts?>((ref) async {
-  final List<Examen> todos = await sl<ExamenRepository>().obtenerTodos();
+  ref.watch(sincronizacionExamenesProvider);
+  final List<Examen> todos =
+      await ref.watch(examenRepositoryProvider).obtenerTodos();
   if (todos.isEmpty) {
     return null;
   }
