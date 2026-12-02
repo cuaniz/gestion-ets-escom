@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../routing/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/error/failures.dart';
@@ -42,11 +43,10 @@ class InicioScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<List<Examen>> examenesAsync =
-        ref.watch(examenesEnCalendarioProvider);
+        ref.watch(ref.watch(agendaCuentaActivaProvider));
     final ConvocatoriaEts convocatoria = ref.watch(convocatoriaEtsProvider);
     final Map<String, SeguimientoExamen> seguimientos =
         ref.watch(seguimientoEtsProvider);
-    final PerfilAlumnoEts perfil = ref.watch(perfilAlumnoProvider);
     final Usuario? usuario = ref.watch(sesionAuthProvider).valueOrNull;
 
     final List<Examen> examenes = examenesAsync.valueOrNull ?? const <Examen>[];
@@ -56,9 +56,7 @@ class InicioScreen extends ConsumerWidget {
       costoPorExamen: convocatoria.costoPorExamen,
       ahora: DateTime.now(),
     );
-    final String nombre = (usuario?.nombreCompleto.isNotEmpty ?? false)
-        ? usuario!.nombreCompleto
-        : perfil.nombre;
+    final String nombre = usuario?.nombreCompleto ?? '';
 
     return Scaffold(
       appBar: AppBar(
@@ -124,14 +122,26 @@ class InicioScreen extends ConsumerWidget {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(examenesEnCalendarioProvider),
+        onRefresh: () async =>
+            ref.invalidate(ref.read(agendaCuentaActivaProvider)),
         child: ListView(
           padding: const EdgeInsets.only(bottom: 28),
           children: <Widget>[
             _saludo(context, nombre, resumen),
             TarjetaConvocatoria(convocatoria: convocatoria, onIrAGuia: onIrAGuia),
             const SizedBox(height: 8),
-            if (examenesAsync.isLoading && !examenesAsync.hasValue)
+            if (usuario == null)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: OutlinedButton.icon(
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(RutasApp.login),
+                  icon: const Icon(Icons.login_rounded),
+                  label: const Text('Iniciar sesión para usar Mis ETS'),
+                ),
+              )
+            else if (examenesAsync.isLoading && !examenesAsync.hasValue)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
                 child: LoadingView(mensaje: 'Cargando tus ETS…'),
@@ -143,7 +153,8 @@ class InicioScreen extends ConsumerWidget {
                   mensaje: examenesAsync.error is Failure
                       ? (examenesAsync.error! as Failure).message
                       : 'No fue posible cargar tus ETS',
-                  onReintentar: () => ref.invalidate(examenesEnCalendarioProvider),
+                  onReintentar: () =>
+                      ref.invalidate(ref.read(agendaCuentaActivaProvider)),
                 ),
               )
             else if (resumen.estaVacio)
@@ -547,10 +558,11 @@ class InicioScreen extends ConsumerWidget {
     _AccionMisEts formato,
     ResumenMisEts resumen,
   ) async {
-    final PerfilAlumnoEts perfil = ref.read(perfilAlumnoProvider);
+    final Usuario? perfil = ref.read(sesionAuthProvider).valueOrNull;
+    if (perfil == null) return;
     final ConvocatoriaEts convocatoria = ref.read(convocatoriaEtsProvider);
     final List<String> detalles = <String>[
-      if (perfil.nombre.isNotEmpty) 'Alumno: ${perfil.nombre}',
+      if (perfil.nombreCompleto.isNotEmpty) 'Alumno: ${perfil.nombreCompleto}',
       if (perfil.boleta.isNotEmpty) 'Boleta: ${perfil.boleta}',
       'Pago compactado estimado: ${CalculadoraEts.formatearPesos(resumen.totalPago)}',
     ];
@@ -597,17 +609,26 @@ class InicioScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (!(confirmar ?? false)) {
+    if (confirmar != true || !context.mounted) {
       return;
     }
+    final String? cuentaId = ref.read(idCuentaActivaProvider);
+    if (cuentaId == null) return;
+    final FavoritosExamenes favoritos =
+        ref.read(favoritosExamenesProvider(cuentaId).notifier);
+    final SeguimientoEtsNotifier seguimiento =
+        ref.read(seguimientoEtsProvider.notifier);
     try {
       try {
-        await sl<CalendarioTelefonoService>().limpiarTodo();
+        await sl<CalendarioTelefonoService>().limpiarTodo(cuentaId);
       } on Exception {
         // Si falla el borrado en el teléfono, igual se vacía la app.
       }
-      await ref.read(favoritosExamenesProvider.notifier).limpiar();
-      await ref.read(seguimientoEtsProvider.notifier).limpiarTodo();
+      if (!context.mounted || ref.read(idCuentaActivaProvider) != cuentaId) {
+        return;
+      }
+      await seguimiento.limpiarTodo();
+      await favoritos.limpiar();
       if (context.mounted) {
         _avisar(context, 'Tu calendario quedó vacío');
       }

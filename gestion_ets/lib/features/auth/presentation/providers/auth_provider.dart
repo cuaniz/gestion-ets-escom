@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/error/error_mapper.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/security/jwt_token_service.dart';
+import '../../data/datasources/auth_local_datasource.dart';
 import '../../domain/entities/usuario.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/usecases/actualizar_perfil_usecase.dart';
@@ -40,7 +42,6 @@ class SesionAuth extends _$SesionAuth {
       () => _login.ejecutar(nombreUsuario: nombreUsuario, contrasena: contrasena),
     );
     ref.invalidate(tokenSesionInfoProvider);
-    ref.invalidate(existenUsuariosProvider);
   }
 
   Future<void> registrarUsuario({
@@ -48,7 +49,6 @@ class SesionAuth extends _$SesionAuth {
     required String correo,
     required String contrasena,
     String boleta = '',
-    RolUsuario rol = RolUsuario.estudiante,
     required String preguntaSeguridad,
     required String respuestaSeguridad,
   }) async {
@@ -59,13 +59,33 @@ class SesionAuth extends _$SesionAuth {
         correo: correo,
         contrasena: contrasena,
         boleta: boleta,
-        rol: rol,
         preguntaSeguridad: preguntaSeguridad,
         respuestaSeguridad: respuestaSeguridad,
       ),
     );
     ref.invalidate(tokenSesionInfoProvider);
-    ref.invalidate(existenUsuariosProvider);
+  }
+
+  Future<void> prepararAdministradorDemo({
+    required String nombreCompleto,
+    required String correo,
+    required String contrasena,
+    required String preguntaSeguridad,
+    required String respuestaSeguridad,
+  }) async {
+    try {
+      await sl<AuthLocalDataSource>().registrarUsuarioLocal(
+        nombreCompleto: nombreCompleto,
+        correo: correo,
+        contrasenaPlana: contrasena,
+        preguntaSeguridad: preguntaSeguridad,
+        respuestaSeguridad: respuestaSeguridad,
+        prepararDemo: true,
+      );
+      ref.invalidate(existeAdministradorDemoProvider);
+    } on Exception catch (error) {
+      throw mapearAFailure(error);
+    }
   }
 
   Future<Usuario> actualizarPerfil({
@@ -115,11 +135,8 @@ class SesionAuth extends _$SesionAuth {
   }
 
   Future<void> cerrarSesion() async {
-    state = const AsyncValue<Usuario?>.loading();
-    state = await AsyncValue.guard(() async {
-      await _repositorio.cerrarSesion();
-      return null;
-    });
+    await _repositorio.cerrarSesion();
+    state = const AsyncData<Usuario?>(null);
     ref.invalidate(tokenSesionInfoProvider);
   }
 }
@@ -138,9 +155,11 @@ final FutureProvider<TokenInfo?> tokenSesionInfoProvider =
   return sl<JwtTokenService>().inspeccionarTokenActual();
 });
 
-/// Indica si ya hay al menos una cuenta registrada en la base local.
-final FutureProvider<bool> existenUsuariosProvider =
-    FutureProvider<bool>((Ref ref) {
-  ref.watch(sesionAuthProvider);
-  return sl<AuthRepository>().existenUsuariosLocales();
-});
+final Provider<String?> idCuentaActivaProvider = Provider<String?>(
+  (Ref ref) =>
+      ref.watch(sesionAuthProvider.select((sesion) => sesion.valueOrNull?.id)),
+);
+
+final FutureProvider<bool> existeAdministradorDemoProvider =
+    FutureProvider<bool>(
+        (Ref ref) => sl<UsuariosLocalStore>().tieneCuentaAdministrativa());

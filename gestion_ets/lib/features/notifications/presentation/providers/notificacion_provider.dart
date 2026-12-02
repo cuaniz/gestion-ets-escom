@@ -20,28 +20,37 @@ class RecordatorioExamen extends _$RecordatorioExamen {
   FutureOr<void> build() {}
 
   Future<bool> activar(
-    Examen examen, {
+    Examen examen,
+    String cuentaId, {
     Duration anticipacion = AppConstants.anticipacionRecordatorio,
   }) async {
+    final link = ref.keepAlive();
     state = const AsyncValue<void>.loading();
-    final AsyncValue<void> resultado = await AsyncValue.guard(() async {
-      await _servicio.solicitarPermisos();
-      await _servicio.programar(
-        id: NotificacionService.idDesde(examen.id),
-        titulo: 'Recordatorio de ETS — ${examen.unidadAprendizaje}',
-        cuerpo:
-            'Tu examen es el ${_formatear(examen.fecha)} en ${examen.salonNombre} (${examen.turno.etiqueta}). '
-            'Lleva credencial IPN y comprobante SAES 20 min antes.',
-        fechaHora: examen.fecha.subtract(anticipacion),
-      );
-    });
-    state = resultado;
-    return !resultado.hasError;
+    try {
+      final AsyncValue<void> resultado = await AsyncValue.guard(() async {
+        await _servicio.solicitarPermisos();
+        await _servicio.programar(
+          id: _idRecordatorio(examen, cuentaId),
+          titulo: 'Recordatorio de ETS — ${examen.unidadAprendizaje}',
+          cuerpo:
+              'Tu examen es el ${_formatear(examen.fecha)} en ${examen.salonNombre} (${examen.turno.etiqueta}). '
+              'Lleva credencial IPN y comprobante SAES 20 min antes.',
+          fechaHora: examen.fecha.subtract(anticipacion),
+        );
+      });
+      state = resultado;
+      return !resultado.hasError;
+    } finally {
+      link.close();
+    }
   }
 
-  Future<void> cancelar(Examen examen) async {
-    await _servicio.cancelar(NotificacionService.idDesde(examen.id));
+  Future<void> cancelar(Examen examen, String cuentaId) async {
+    await _servicio.cancelar(_idRecordatorio(examen, cuentaId));
   }
+
+  int _idRecordatorio(Examen examen, String cuentaId) =>
+      NotificacionService.idDesde('$cuentaId:${examen.id}');
 
   String _formatear(DateTime fecha) {
     final String dd = fecha.day.toString().padLeft(2, '0');

@@ -42,11 +42,12 @@ class EtsProcesoLocalDataSource {
 
   // --- Checklist del trámite ---
 
-  Map<String, bool> leerChecklist() {
+  Map<String, bool> leerChecklist(String cuentaId) {
     final Map<String, bool> base = <String, bool>{
       for (final PasoChecklistInfo paso in ChecklistOficialEts.pasos) paso.id: false,
     };
-    final String? crudo = _prefs.getString(AppConstants.prefChecklistEts);
+    final String? crudo =
+        _prefs.getString('${AppConstants.prefChecklistEts}.$cuentaId');
     if (crudo == null || crudo.isEmpty) {
       return base;
     }
@@ -64,14 +65,16 @@ class EtsProcesoLocalDataSource {
     }
   }
 
-  Future<void> guardarChecklist(Map<String, bool> estado) {
-    return _prefs.setString(AppConstants.prefChecklistEts, jsonEncode(estado));
+  Future<void> guardarChecklist(String cuentaId, Map<String, bool> estado) {
+    return _prefs.setString(
+        '${AppConstants.prefChecklistEts}.$cuentaId', jsonEncode(estado));
   }
 
   // --- Seguimiento individual por examen ---
 
-  Map<String, SeguimientoExamen> leerSeguimientos() {
-    final String? crudo = _prefs.getString(AppConstants.prefSeguimientoEts);
+  Map<String, SeguimientoExamen> leerSeguimientos(String cuentaId) {
+    final String? crudo =
+        _prefs.getString('${AppConstants.prefSeguimientoEts}.$cuentaId');
     if (crudo == null || crudo.isEmpty) {
       return <String, SeguimientoExamen>{};
     }
@@ -92,12 +95,13 @@ class EtsProcesoLocalDataSource {
     }
   }
 
-  Future<void> guardarSeguimientos(Map<String, SeguimientoExamen> mapa) {
+  Future<void> guardarSeguimientos(
+      String cuentaId, Map<String, SeguimientoExamen> mapa) {
     final Map<String, dynamic> serializado = mapa.map(
       (String k, SeguimientoExamen v) => MapEntry<String, dynamic>(k, v.toJson()),
     );
     return _prefs.setString(
-      AppConstants.prefSeguimientoEts,
+      '${AppConstants.prefSeguimientoEts}.$cuentaId',
       jsonEncode(serializado),
     );
   }

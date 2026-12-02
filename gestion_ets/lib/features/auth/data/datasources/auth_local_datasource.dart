@@ -16,6 +16,8 @@ import '../models/usuario_model.dart';
 abstract interface class UsuariosLocalStore {
   Future<void> insertar(UsuarioModel usuario);
 
+  Future<void> insertarAdministradorDemo(UsuarioModel usuario);
+
   Future<void> actualizar(UsuarioModel usuario);
 
   Future<UsuarioModel?> buscarPorIdentificador(String identificador);
@@ -23,6 +25,8 @@ abstract interface class UsuariosLocalStore {
   Future<UsuarioModel?> buscarPorId(String id);
 
   Future<int> contar();
+
+  Future<bool> tieneCuentaAdministrativa();
 }
 
 /// Implementación en SQLite (`tabla usuarios`) respaldada por [AppDatabase].
@@ -30,6 +34,36 @@ class SqliteUsuariosStore implements UsuariosLocalStore {
   const SqliteUsuariosStore(this._baseDatos);
 
   final AppDatabase _baseDatos;
+
+  @override
+  Future<void> insertarAdministradorDemo(UsuarioModel usuario) async {
+    final Database db = await _baseDatos.bd;
+    await db.transaction((Transaction transaccion) async {
+      if (await _tieneCuentaAdministrativa(transaccion)) {
+        throw const CacheException(
+            'Ya hay una cuenta administrativa en el equipo');
+      }
+      await transaccion.insert(AppConstants.tableUsuarios, usuario.toMap());
+    });
+  }
+
+  @override
+  Future<bool> tieneCuentaAdministrativa() async =>
+      _tieneCuentaAdministrativa(await _baseDatos.bd);
+
+  Future<bool> _tieneCuentaAdministrativa(DatabaseExecutor db) async {
+    final List<Map<String, Object?>> filas = await db.query(
+      AppConstants.tableUsuarios,
+      columns: <String>['id'],
+      where: 'rol IN (?, ?)',
+      whereArgs: <String>[
+        RolUsuario.administrador.name,
+        RolUsuario.capturista.name
+      ],
+      limit: 1,
+    );
+    return filas.isNotEmpty;
+  }
 
   @override
   Future<void> insertar(UsuarioModel usuario) async {
@@ -101,6 +135,20 @@ class InMemoryUsuariosStore implements UsuariosLocalStore {
   Future<void> insertar(UsuarioModel usuario) async {
     _porId[usuario.id] = usuario;
   }
+
+  @override
+  Future<void> insertarAdministradorDemo(UsuarioModel usuario) async {
+    if (_porId.values
+        .any((UsuarioModel cuenta) => cuenta.rol.esAdministrativo)) {
+      throw const CacheException(
+          'Ya hay una cuenta administrativa en el equipo');
+    }
+    await insertar(usuario);
+  }
+
+  @override
+  Future<bool> tieneCuentaAdministrativa() async =>
+      _porId.values.any((UsuarioModel cuenta) => cuenta.rol.esAdministrativo);
 
   @override
   Future<void> actualizar(UsuarioModel usuario) async {
@@ -207,6 +255,7 @@ class AuthLocalDataSource {
     RolUsuario rol = RolUsuario.estudiante,
     required String preguntaSeguridad,
     required String respuestaSeguridad,
+    bool prepararDemo = false,
   }) async {
     final String correoNorm = correo.trim().toLowerCase();
     final UsuarioModel? existente =
@@ -216,7 +265,7 @@ class AuthLocalDataSource {
     }
     // Solo la primera cuenta del dispositivo puede ser administrativa
     // (arranque inicial). Después, toda cuenta nueva es de estudiante.
-    if (rol.esAdministrativo && await _store.contar() > 0) {
+    if (!prepararDemo && rol.esAdministrativo && await _store.contar() > 0) {
       throw const CredencialesInvalidasException(
         'Solo la primera cuenta del dispositivo puede ser administrativa',
       );
@@ -231,14 +280,18 @@ class AuthLocalDataSource {
       nombreUsuario: alias,
       nombreCompleto: nombreCompleto.trim(),
       boleta: boleta.trim(),
-      rol: rol,
+      rol: prepararDemo ? RolUsuario.administrador : rol,
       preguntaSeguridad: preguntaSeguridad.trim(),
       contrasenaEncriptada: PasswordHasher.encriptar(contrasenaPlana),
       respuestaSeguridadHash:
           PasswordHasher.encriptar(respuestaSeguridad.trim().toLowerCase()),
       creadoEn: DateTime.now().toUtc().toIso8601String(),
     );
-    await _store.insertar(nuevo);
+    if (prepararDemo) {
+      await _store.insertarAdministradorDemo(nuevo);
+    } else {
+      await _store.insertar(nuevo);
+    }
     return nuevo;
   }
 

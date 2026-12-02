@@ -7,11 +7,12 @@ import '../../../../core/error/exceptions.dart';
 /// del proyecto. Solo guarda identificadores: el detalle se obtiene del
 /// repositorio de exámenes (que ya mantiene su propia caché offline-first).
 class FavoritosLocalDataSource {
-  const FavoritosLocalDataSource(this._prefs);
+  const FavoritosLocalDataSource(this._prefs, this._cuentaId);
 
   final SharedPreferences _prefs;
+  final String _cuentaId;
 
-  static const String _llaveFavoritos = 'examenes_favoritos';
+  String get _llaveFavoritos => 'examenes_favoritos.$_cuentaId';
 
   Future<Set<String>> obtenerIds() async {
     try {

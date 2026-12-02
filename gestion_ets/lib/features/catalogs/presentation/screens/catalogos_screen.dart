@@ -101,6 +101,7 @@ class _TabCarreras extends ConsumerWidget {
               ),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'nueva-carrera',
         onPressed: () => _abrirFormularioCarrera(context, ref),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Nueva carrera'),
@@ -301,6 +302,7 @@ class _TabSalones extends ConsumerWidget {
               ),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'nuevo-salon',
         onPressed: () => _abrirFormularioSalon(context, ref),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Nuevo salón'),

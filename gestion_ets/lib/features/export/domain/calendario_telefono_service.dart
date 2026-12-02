@@ -31,7 +31,7 @@ class CalendarioTelefonoService {
 
   /// Agrega [examen] al calendario del teléfono y recuerda su `eventId` para
   /// poder eliminarlo después. Devuelve el motivo del resultado.
-  Future<ResultadoCalendario> agregar(Examen examen) async {
+  Future<ResultadoCalendario> agregar(Examen examen, String cuentaId) async {
     _asegurarZonaHoraria();
     if (!await _asegurarPermisos()) {
       debugPrint('[Calendario] Permiso de calendario denegado.');
@@ -65,32 +65,31 @@ class CalendarioTelefonoService {
       return ResultadoCalendario.error;
     }
 
-    final Map<String, String> mapa = _leerMapa();
+    final Map<String, String> mapa = _leerMapa(cuentaId);
     mapa[examen.id] = '${calendario.id}|$eventId';
-    await _guardarMapa(mapa);
+    await _guardarMapa(cuentaId, mapa);
     debugPrint('[Calendario] Evento creado con id $eventId.');
     return ResultadoCalendario.ok;
   }
 
   /// Quita del calendario del teléfono el evento asociado a [examenId] (si lo
   /// hay) y olvida su referencia.
-  Future<void> quitar(String examenId) async {
-    final Map<String, String> mapa = _leerMapa();
+  Future<void> quitar(String examenId, String cuentaId) async {
+    final Map<String, String> mapa = _leerMapa(cuentaId);
     final String? referencia = mapa.remove(examenId);
     if (referencia != null) {
       await _eliminarPorReferencia(referencia);
-      await _guardarMapa(mapa);
+      await _guardarMapa(cuentaId, mapa);
     }
   }
 
-  /// Elimina del teléfono **todos** los eventos de ETS creados por la app y
-  /// limpia las referencias guardadas.
-  Future<void> limpiarTodo() async {
-    final Map<String, String> mapa = _leerMapa();
+  /// Elimina los eventos y las referencias asociadas a la cuenta.
+  Future<void> limpiarTodo(String cuentaId) async {
+    final Map<String, String> mapa = _leerMapa(cuentaId);
     for (final String referencia in mapa.values) {
       await _eliminarPorReferencia(referencia);
     }
-    await _prefs.remove(_llave);
+    await _prefs.remove('$_llave.$cuentaId');
   }
 
   // --- Internos -----------------------------------------------------------
@@ -159,8 +158,8 @@ class CalendarioTelefonoService {
     _tzListo = true;
   }
 
-  Map<String, String> _leerMapa() {
-    final String? crudo = _prefs.getString(_llave);
+  Map<String, String> _leerMapa(String cuentaId) {
+    final String? crudo = _prefs.getString('$_llave.$cuentaId');
     if (crudo == null || crudo.isEmpty) {
       return <String, String>{};
     }
@@ -172,6 +171,6 @@ class CalendarioTelefonoService {
     }
   }
 
-  Future<void> _guardarMapa(Map<String, String> mapa) =>
-      _prefs.setString(_llave, jsonEncode(mapa));
+  Future<void> _guardarMapa(String cuentaId, Map<String, String> mapa) =>
+      _prefs.setString('$_llave.$cuentaId', jsonEncode(mapa));
 }

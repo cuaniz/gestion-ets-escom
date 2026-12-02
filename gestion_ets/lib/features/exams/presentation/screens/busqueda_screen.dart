@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../routing/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/widgets/error_view.dart';
@@ -72,7 +74,8 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
     final List<Carrera> carreras =
         ref.watch(carrerasCatalogoProvider).valueOrNull ?? const <Carrera>[];
     final Set<String> favoritos =
-        ref.watch(favoritosExamenesProvider).valueOrNull ?? const <String>{};
+        ref.watch(ref.watch(favoritosCuentaActivaProvider)).valueOrNull ??
+            const <String>{};
 
     ref.listen<AsyncValue<List<Examen>>>(resultadosBusquedaProvider, (
       AsyncValue<List<Examen>>? anterior,
@@ -344,10 +347,18 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
               TablaResultadosExamenes(
                 examenes: examenes,
                 favoritos: favoritos,
-                onAlternarFavorito: (Examen examen) => ref
-                    .read(favoritosExamenesProvider.notifier)
-                    .alternar(examen.id),
-                onAbrirDetalle: (Examen examen) => _abrirDetalle(context, examen),
+                onAlternarFavorito: (Examen examen) {
+                  final String? cuentaId = ref.read(idCuentaActivaProvider);
+                  if (cuentaId == null) {
+                    Navigator.of(context).pushNamed(RutasApp.login);
+                    return;
+                  }
+                  ref
+                      .read(favoritosExamenesProvider(cuentaId).notifier)
+                      .alternar(examen.id);
+                },
+                onAbrirDetalle: (Examen examen) =>
+                    _abrirDetalle(context, examen),
               )
             else
               ListaMateriasAgrupadas(

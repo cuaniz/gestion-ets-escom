@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../routing/app_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/constants/app_constants.dart';
@@ -70,7 +72,8 @@ class _Contenido extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme esquema = Theme.of(context).colorScheme;
     final AsyncValue<Set<String>> enCalendario =
-        ref.watch(favoritosExamenesProvider);
+        ref.watch(ref.watch(favoritosCuentaActivaProvider));
+    final bool tieneSesion = ref.watch(idCuentaActivaProvider) != null;
     final bool esEnCalendario =
         enCalendario.valueOrNull?.contains(examen.id) ?? false;
     final int anticipacionHoras = ref.watch(anticipacionRecordatorioProvider);
@@ -208,6 +211,7 @@ class _Contenido extends ConsumerWidget {
         _seccionAcciones(
           context,
           ref,
+          tieneSesion,
           esEnCalendario,
           anticipacionHoras,
           notificacionesActivas,
@@ -252,6 +256,7 @@ class _Contenido extends ConsumerWidget {
   Widget _seccionAcciones(
     BuildContext context,
     WidgetRef ref,
+    bool tieneSesion,
     bool esEnCalendario,
     int anticipacionHoras,
     bool notificacionesActivas,
@@ -272,43 +277,59 @@ class _Contenido extends ConsumerWidget {
                   ),
             ),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                Text(
-                  'Avisar antes:',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: esquema.onSurfaceVariant,
-                      ),
-                ),
-                for (final int h in AppConstants.opcionesAnticipacionHoras)
-                  ChoiceChip(
-                    label: Text('$h h'),
-                    selected: anticipacionHoras == h,
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (_) async {
-                      await ref
-                          .read(anticipacionRecordatorioProvider.notifier)
-                          .seleccionarHoras(h);
-                      if (esEnCalendario && notificacionesActivas) {
-                        await ref
-                            .read(recordatorioExamenProvider.notifier)
-                            .activar(examen, anticipacion: Duration(hours: h));
-                        if (context.mounted) {
-                          _mostrarAviso(
-                            context,
-                            'Recordatorio actualizado a $h h antes del ETS.',
-                          );
-                        }
-                      }
-                    },
+            if (tieneSesion) ...<Widget>[
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  Text(
+                    'Avisar antes:',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: esquema.onSurfaceVariant,
+                        ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            if (esEnCalendario)
+                  for (final int h in AppConstants.opcionesAnticipacionHoras)
+                    ChoiceChip(
+                      label: Text('$h h'),
+                      selected: anticipacionHoras == h,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) async {
+                        final String? cuentaId =
+                            ref.read(idCuentaActivaProvider);
+                        if (cuentaId == null) return;
+                        await ref
+                            .read(anticipacionRecordatorioProvider.notifier)
+                            .seleccionarHoras(h);
+                        if (esEnCalendario &&
+                            notificacionesActivas &&
+                            context.mounted &&
+                            ref.read(idCuentaActivaProvider) == cuentaId) {
+                          await ref
+                              .read(recordatorioExamenProvider.notifier)
+                              .activar(examen, cuentaId,
+                                  anticipacion: Duration(hours: h));
+                          if (context.mounted) {
+                            _mostrarAviso(
+                              context,
+                              'Recordatorio actualizado a $h h antes del ETS.',
+                            );
+                          }
+                        }
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (!tieneSesion)
+              FilledButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(RutasApp.login),
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('Iniciar sesión para agregar a Mis ETS'),
+              )
+            else if (esEnCalendario)
               OutlinedButton.icon(
                 onPressed: () => _quitarDelCalendario(context, ref),
                 icon: const Icon(Icons.event_busy_outlined),
@@ -678,8 +699,10 @@ class _Contenido extends ConsumerWidget {
     int anticipacionHoras,
     bool notificacionesActivas,
   ) async {
+    final String? cuentaId = ref.read(idCuentaActivaProvider);
+    if (cuentaId == null) return;
     final List<Examen> agregados =
-        await ref.read(examenesEnCalendarioProvider.future);
+        await ref.read(ref.read(agendaCuentaActivaProvider).future);
 
     final DateTime inicio = examen.fecha;
     final DateTime fin = examen.fecha.add(_duracionExamen);
@@ -714,25 +737,37 @@ class _Contenido extends ConsumerWidget {
         aReemplazar[e.id] = e;
       }
       for (final Examen e in aReemplazar.values) {
-        await _quitarUno(ref, e);
+        if (!context.mounted || ref.read(idCuentaActivaProvider) != cuentaId) {
+          return;
+        }
+        await _quitarUno(ref, e, cuentaId);
       }
     }
 
-    await ref.read(favoritosExamenesProvider.notifier).alternar(examen.id);
+    if (!context.mounted || ref.read(idCuentaActivaProvider) != cuentaId) {
+      return;
+    }
+    await ref
+        .read(favoritosExamenesProvider(cuentaId).notifier)
+        .alternar(examen.id);
 
     ResultadoCalendario telefono;
     try {
-      telefono = await sl<CalendarioTelefonoService>().agregar(examen);
+      telefono =
+          await sl<CalendarioTelefonoService>().agregar(examen, cuentaId);
     } on Exception {
       telefono = ResultadoCalendario.error;
     }
 
     bool recordatorioOk = false;
-    if (notificacionesActivas) {
+    if (notificacionesActivas &&
+        context.mounted &&
+        ref.read(idCuentaActivaProvider) == cuentaId) {
       try {
         recordatorioOk = await ref
             .read(recordatorioExamenProvider.notifier)
-            .activar(examen, anticipacion: Duration(hours: anticipacionHoras));
+            .activar(examen, cuentaId,
+                anticipacion: Duration(hours: anticipacionHoras));
       } on Exception {
         recordatorioOk = false;
       }
@@ -829,7 +864,9 @@ class _Contenido extends ConsumerWidget {
   }
 
   Future<void> _quitarDelCalendario(BuildContext context, WidgetRef ref) async {
-    await _quitarUno(ref, examen);
+    final String? cuentaId = ref.read(idCuentaActivaProvider);
+    if (cuentaId == null) return;
+    await _quitarUno(ref, examen, cuentaId);
     if (!context.mounted) {
       return;
     }
@@ -839,16 +876,20 @@ class _Contenido extends ConsumerWidget {
     );
   }
 
-  Future<void> _quitarUno(WidgetRef ref, Examen e) async {
-    await ref.read(favoritosExamenesProvider.notifier).alternar(e.id);
+  Future<void> _quitarUno(WidgetRef ref, Examen e, String cuentaId) async {
+    final FavoritosExamenes favoritos =
+        ref.read(favoritosExamenesProvider(cuentaId).notifier);
+    final RecordatorioExamen recordatorio =
+        ref.read(recordatorioExamenProvider.notifier);
     await ref.read(seguimientoEtsProvider.notifier).eliminar(e.id);
+    await favoritos.alternar(e.id);
     try {
-      await sl<CalendarioTelefonoService>().quitar(e.id);
+      await sl<CalendarioTelefonoService>().quitar(e.id, cuentaId);
     } on Exception {
       // Si no se pudo borrar del teléfono, igual se quitó de la app.
     }
     try {
-      await ref.read(recordatorioExamenProvider.notifier).cancelar(e);
+      await recordatorio.cancelar(e, cuentaId);
     } on Exception {
       // El recordatorio pudo no existir; se ignora.
     }

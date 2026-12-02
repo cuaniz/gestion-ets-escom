@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/injection_container.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/ets_proceso_local_datasource.dart';
 import '../../domain/entities/ets_proceso_models.dart';
 
@@ -38,21 +39,30 @@ final NotifierProvider<ChecklistEtsNotifier, Map<String, bool>>
 
 class ChecklistEtsNotifier extends Notifier<Map<String, bool>> {
   @override
-  Map<String, bool> build() => _local.leerChecklist();
+  Map<String, bool> build() {
+    final String? cuentaId = ref.watch(idCuentaActivaProvider);
+    return cuentaId == null
+        ? const <String, bool>{}
+        : _local.leerChecklist(cuentaId);
+  }
 
   Future<void> alternar(String pasoId) async {
+    final String? cuentaId = ref.read(idCuentaActivaProvider);
+    if (cuentaId == null) return;
     final Map<String, bool> nuevo = Map<String, bool>.of(state);
     nuevo[pasoId] = !(nuevo[pasoId] ?? false);
     state = nuevo;
-    await _local.guardarChecklist(nuevo);
+    await _local.guardarChecklist(cuentaId, nuevo);
   }
 
   Future<void> reiniciar() async {
+    final String? cuentaId = ref.read(idCuentaActivaProvider);
+    if (cuentaId == null) return;
     final Map<String, bool> limpio = <String, bool>{
       for (final PasoChecklistInfo paso in ChecklistOficialEts.pasos) paso.id: false,
     };
     state = limpio;
-    await _local.guardarChecklist(limpio);
+    await _local.guardarChecklist(cuentaId, limpio);
   }
 }
 
@@ -66,32 +76,42 @@ final NotifierProvider<SeguimientoEtsNotifier, Map<String, SeguimientoExamen>>
 
 class SeguimientoEtsNotifier extends Notifier<Map<String, SeguimientoExamen>> {
   @override
-  Map<String, SeguimientoExamen> build() => _local.leerSeguimientos();
+  Map<String, SeguimientoExamen> build() {
+    final String? cuentaId = ref.watch(idCuentaActivaProvider);
+    return cuentaId == null
+        ? const <String, SeguimientoExamen>{}
+        : _local.leerSeguimientos(cuentaId);
+  }
 
   SeguimientoExamen paraExamen(String examenId) =>
       state[examenId] ?? SeguimientoExamen(examenId: examenId);
 
   Future<void> guardar(SeguimientoExamen seguimiento) async {
+    final String? cuentaId = ref.read(idCuentaActivaProvider);
+    if (cuentaId == null) return;
     final Map<String, SeguimientoExamen> nuevo =
         Map<String, SeguimientoExamen>.of(state);
     nuevo[seguimiento.examenId] = seguimiento;
     state = nuevo;
-    await _local.guardarSeguimientos(nuevo);
+    await _local.guardarSeguimientos(cuentaId, nuevo);
   }
 
   Future<void> eliminar(String examenId) async {
-    if (!state.containsKey(examenId)) {
+    final String? cuentaId = ref.read(idCuentaActivaProvider);
+    if (cuentaId == null || !state.containsKey(examenId)) {
       return;
     }
     final Map<String, SeguimientoExamen> nuevo =
         Map<String, SeguimientoExamen>.of(state)..remove(examenId);
     state = nuevo;
-    await _local.guardarSeguimientos(nuevo);
+    await _local.guardarSeguimientos(cuentaId, nuevo);
   }
 
   Future<void> limpiarTodo() async {
+    final String? cuentaId = ref.read(idCuentaActivaProvider);
+    if (cuentaId == null) return;
     state = <String, SeguimientoExamen>{};
-    await _local.guardarSeguimientos(state);
+    await _local.guardarSeguimientos(cuentaId, state);
   }
 }
 

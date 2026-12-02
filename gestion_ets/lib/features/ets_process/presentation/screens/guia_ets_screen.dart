@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../routing/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -35,8 +37,10 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
   Widget build(BuildContext context) {
     final ConvocatoriaEts convocatoria = ref.watch(convocatoriaEtsProvider);
     final Map<String, bool> checklist = ref.watch(checklistEtsProvider);
+    final bool tieneSesion = ref.watch(idCuentaActivaProvider) != null;
     final int misEtsCount =
-        ref.watch(examenesEnCalendarioProvider).valueOrNull?.length ?? 0;
+        ref.watch(ref.watch(agendaCuentaActivaProvider)).valueOrNull?.length ??
+            0;
 
     if (!_sincronizadoInicial && misEtsCount > 0) {
       _sincronizadoInicial = true;
@@ -78,7 +82,7 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
           const SizedBox(height: 16),
           _tarjetaCalculadoraPago(context, convocatoria, misEtsCount),
           const SizedBox(height: 16),
-          _tarjetaChecklist(context, checklist),
+          _tarjetaChecklist(context, checklist, tieneSesion),
           const SizedBox(height: 16),
           _tarjetaVerificadorReglamento(context),
           const SizedBox(height: 16),
@@ -354,6 +358,7 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
   Widget _tarjetaChecklist(
     BuildContext context,
     Map<String, bool> checklist,
+    bool tieneSesion,
   ) {
     final ColorScheme esquema = Theme.of(context).colorScheme;
     final int total = ChecklistOficialEts.pasos.length;
@@ -388,6 +393,12 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
                   ),
               ],
             ),
+            if (!tieneSesion)
+              TextButton(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(RutasApp.login),
+                child: const Text('Iniciar sesión para guardar mi progreso'),
+              ),
             const SizedBox(height: 6),
             Row(
               children: <Widget>[
@@ -416,8 +427,11 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 value: checklist[paso.id] ?? false,
-                onChanged: (_) =>
-                    ref.read(checklistEtsProvider.notifier).alternar(paso.id),
+                onChanged: tieneSesion
+                    ? (_) => ref
+                        .read(checklistEtsProvider.notifier)
+                        .alternar(paso.id)
+                    : null,
                 title: Text(
                   paso.titulo,
                   style: TextStyle(

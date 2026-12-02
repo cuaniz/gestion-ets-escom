@@ -13,17 +13,14 @@ import '../../../../routing/app_router.dart';
 import '../../../auth/domain/entities/usuario.dart';
 import '../../../auth/domain/usecases/registrar_usuario_usecase.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../../ets_process/domain/services/calculadora_ets.dart';
-import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
 import 'configuracion_screen.dart';
 
 /// Pantalla de **Gestión de Perfil y Avatar (RF1 + RF3)**:
 /// - Visualiza y edita datos personales (nombre, correo, boleta IPN).
 /// - Permite capturar o elegir una **fotografía de avatar** con cámara/galería.
 /// - Reúne las opciones de la cuenta: **Configuración** (tema, recordatorios y
-///   seguridad, en [ConfiguracionScreen]), cambio de contraseña, panel
-///   administrativo (solo roles administrativos) y cierre de sesión seguro.
+///   seguridad, en [ConfiguracionScreen]), cambio de contraseña y cierre de sesión.
 class PerfilScreen extends ConsumerStatefulWidget {
   const PerfilScreen({super.key});
 
@@ -48,33 +45,34 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
     super.dispose();
   }
 
-  void _sincronizarCampos(Usuario? usuario, PerfilAlumnoEts perfilLocal) {
+  void _sincronizarCampos(Usuario usuario) {
     final String clave =
-        '${usuario?.id ?? 'invitado'}|${usuario?.nombreCompleto ?? perfilLocal.nombre}|'
-        '${usuario?.correo ?? ''}|${usuario?.boleta ?? perfilLocal.boleta}';
-    if (clave == _ultimaClaveSincronizada) {
-      return;
-    }
+        '${usuario.id}|${usuario.nombreCompleto}|${usuario.correo}|${usuario.boleta}';
+    if (clave == _ultimaClaveSincronizada) return;
     _ultimaClaveSincronizada = clave;
-    _nombreCtrl.text = usuario != null
-        ? usuario.nombreCompleto
-        : perfilLocal.nombre;
-    _correoCtrl.text = usuario?.correo ?? '';
-    _boletaCtrl.text = usuario != null && usuario.boleta.isNotEmpty
-        ? usuario.boleta
-        : perfilLocal.boleta;
+    _nombreCtrl.text = usuario.nombreCompleto;
+    _correoCtrl.text = usuario.correo;
+    _boletaCtrl.text = usuario.boleta;
   }
 
   @override
   Widget build(BuildContext context) {
     final Usuario? usuario = ref.watch(sesionAuthProvider).valueOrNull;
-    final PerfilAlumnoEts perfilLocal = ref.watch(perfilAlumnoProvider);
+    if (usuario == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Mi Perfil')),
+        body: Center(
+          child: FilledButton.icon(
+            onPressed: () => Navigator.of(context).pushNamed(RutasApp.login),
+            icon: const Icon(Icons.login_rounded),
+            label: const Text('Iniciar sesión para ver mi perfil'),
+          ),
+        ),
+      );
+    }
+    _sincronizarCampos(usuario);
 
-    _sincronizarCampos(usuario, perfilLocal);
-
-    final String avatarPath = (usuario != null && usuario.avatarPath.isNotEmpty)
-        ? usuario.avatarPath
-        : perfilLocal.avatarPath;
+    final String avatarPath = usuario.avatarPath;
 
     return Scaffold(
       appBar: AppBar(
@@ -115,11 +113,11 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: <Widget>[
-          _tarjetaEncabezadoCuenta(context, usuario, perfilLocal, avatarPath),
+          _tarjetaEncabezadoCuenta(context, usuario, avatarPath),
           const SizedBox(height: 16),
-          _tarjetaDatosPersonales(context, usuario, perfilLocal, avatarPath),
+          _tarjetaDatosPersonales(context, avatarPath),
           const SizedBox(height: 16),
-          _tarjetaOpciones(context, usuario),
+          _tarjetaOpciones(context),
         ],
       ),
     );
@@ -127,20 +125,14 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
 
   Widget _tarjetaEncabezadoCuenta(
     BuildContext context,
-    Usuario? usuario,
-    PerfilAlumnoEts perfilLocal,
+    Usuario usuario,
     String avatarPath,
   ) {
     final bool tieneAvatar =
         avatarPath.isNotEmpty && File(avatarPath).existsSync();
-    final String titulo = usuario != null
-        ? usuario.nombreCompleto
-        : (perfilLocal.nombre.isNotEmpty
-            ? perfilLocal.nombre
-            : 'Modo invitado (local)');
-    final String subtitulo = usuario != null
-        ? '${usuario.identificadorVisible} · ${usuario.rol.etiqueta}'
-        : 'Inicia sesión para respaldar tu cuenta y tus ETS';
+    final String titulo = usuario.nombreCompleto;
+    final String subtitulo =
+        '${usuario.identificadorVisible} · ${usuario.rol.etiqueta}';
 
     return Card(
       child: Column(
@@ -178,7 +170,6 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
                           onTap: () => _mostrarOpcionesAvatar(
                             context,
                             usuario,
-                            perfilLocal,
                             avatarPath,
                           ),
                           child: const Padding(
@@ -223,43 +214,15 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
           ),
           Padding(
             padding: const EdgeInsets.all(14),
-            child: usuario == null
-                ? Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: <Widget>[
-                      FilledButton.icon(
-                        onPressed: () =>
-                            Navigator.of(context).pushNamed(RutasApp.login),
-                        icon: const Icon(Icons.login_rounded),
-                        label: const Text('Iniciar sesión'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).pushNamed(
-                          RutasApp.registro,
-                          arguments: false,
-                        ),
-                        icon: const Icon(Icons.person_add_alt_1_rounded),
-                        label: const Text('Crear cuenta'),
-                      ),
-                    ],
-                  )
-                : Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: <Widget>[
-                      OutlinedButton.icon(
-                        onPressed: () => _mostrarOpcionesAvatar(
-                          context,
-                          usuario,
-                          perfilLocal,
-                          avatarPath,
-                        ),
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        label: const Text('Cambiar avatar'),
-                      ),
-                    ],
-                  ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    _mostrarOpcionesAvatar(context, usuario, avatarPath),
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Cambiar avatar'),
+              ),
+            ),
           ),
         ],
       ),
@@ -268,8 +231,6 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
 
   Widget _tarjetaDatosPersonales(
     BuildContext context,
-    Usuario? usuario,
-    PerfilAlumnoEts perfilLocal,
     String avatarPath,
   ) {
     return Card(
@@ -306,28 +267,26 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
                   prefixIcon: Icon(Icons.person_outline_rounded),
                 ),
                 validator: (String? v) {
-                  if (usuario != null && (v == null || v.trim().length < 3)) {
+                  if (v == null || v.trim().length < 3) {
                     return 'Captura tu nombre completo (mín. 3 letras)';
                   }
                   return null;
                 },
               ),
-              if (usuario != null) ...<Widget>[
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _correoCtrl,
-                  enabled: !_guardando,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Correo electrónico',
-                    prefixIcon: Icon(Icons.email_outlined),
-                  ),
-                  validator: (String? v) =>
-                      ValidadoresAuth.esCorreoValido(v ?? '')
-                          ? null
-                          : 'Ingresa un correo electrónico válido',
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _correoCtrl,
+                enabled: !_guardando,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Correo electrónico',
+                  prefixIcon: Icon(Icons.email_outlined),
                 ),
-              ],
+                validator: (String? v) =>
+                    ValidadoresAuth.esCorreoValido(v ?? '')
+                        ? null
+                        : 'Ingresa un correo electrónico válido',
+              ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _boletaCtrl,
@@ -345,9 +304,7 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
-                onPressed: _guardando
-                    ? null
-                    : () => _guardarDatos(usuario, perfilLocal, avatarPath),
+                onPressed: _guardando ? null : () => _guardarDatos(avatarPath),
                 icon: _guardando
                     ? const SizedBox(
                         width: 18,
@@ -366,32 +323,12 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
 
   /// Opciones de la cuenta en forma de lista: lo que antes eran tarjetas de
   /// preferencias y seguridad ahora vive en [ConfiguracionScreen].
-  Widget _tarjetaOpciones(BuildContext context, Usuario? usuario) {
+  Widget _tarjetaOpciones(BuildContext context) {
     final ColorScheme esquema = Theme.of(context).colorScheme;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: <Widget>[
-          if (usuario != null && usuario.rol.esAdministrativo) ...<Widget>[
-            ListTile(
-              leading: const Icon(Icons.admin_panel_settings_outlined),
-              title: const Text('Panel administrativo'),
-              subtitle: const Text('Exámenes, catálogos y convocatoria'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context).pushNamed(RutasApp.panel),
-            ),
-            const Divider(height: 1),
-          ],
-          if (usuario == null) ...<Widget>[
-            ListTile(
-              leading: const Icon(Icons.admin_panel_settings_outlined),
-              title: const Text('Acceso administrativo'),
-              subtitle: const Text('Para personal de Gestión Escolar'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context).pushNamed(RutasApp.acceso),
-            ),
-            const Divider(height: 1),
-          ],
           ListTile(
             leading: const Icon(Icons.settings_outlined),
             title: const Text('Configuración'),
@@ -399,24 +336,22 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => _abrirConfiguracion(context),
           ),
-          if (usuario != null) ...<Widget>[
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.password_rounded),
-              title: const Text('Cambiar contraseña'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => _abrirDialogoCambiarContrasena(context),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.password_rounded),
+            title: const Text('Cambiar contraseña'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _abrirDialogoCambiarContrasena(context),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: Icon(Icons.logout_rounded, color: esquema.error),
+            title: Text(
+              'Cerrar sesión',
+              style: TextStyle(color: esquema.error),
             ),
-            const Divider(height: 1),
-            ListTile(
-              leading: Icon(Icons.logout_rounded, color: esquema.error),
-              title: Text(
-                'Cerrar sesión',
-                style: TextStyle(color: esquema.error),
-              ),
-              onTap: () => _confirmarCerrarSesion(context),
-            ),
-          ],
+            onTap: () => _confirmarCerrarSesion(context),
+          ),
         ],
       ),
     );
@@ -430,8 +365,7 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
 
   Future<void> _mostrarOpcionesAvatar(
     BuildContext context,
-    Usuario? usuario,
-    PerfilAlumnoEts perfilLocal,
+    Usuario usuario,
     String avatarActual,
   ) async {
     await showModalBottomSheet<void>(
@@ -449,7 +383,6 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
                 _seleccionarAvatar(
                   OrigenImagen.camara,
                   usuario,
-                  perfilLocal,
                   avatarActual,
                 );
               },
@@ -462,7 +395,6 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
                 _seleccionarAvatar(
                   OrigenImagen.galeria,
                   usuario,
-                  perfilLocal,
                   avatarActual,
                 );
               },
@@ -476,7 +408,7 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
                 title: const Text('Quitar fotografía de avatar'),
                 onTap: () {
                   Navigator.of(ctx).pop();
-                  _actualizarSoloAvatar('', usuario, perfilLocal, avatarActual);
+                  _actualizarSoloAvatar('', usuario, avatarActual);
                 },
               ),
           ],
@@ -487,10 +419,10 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
 
   Future<void> _seleccionarAvatar(
     OrigenImagen origen,
-    Usuario? usuario,
-    PerfilAlumnoEts perfilLocal,
+    Usuario usuario,
     String avatarAnterior,
   ) async {
+    if (!mounted || ref.read(idCuentaActivaProvider) != usuario.id) return;
     try {
       final String? ruta = await sl<MediaPickerService>().seleccionarImagen(
         origen,
@@ -499,7 +431,7 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
       if (ruta == null || !mounted) {
         return;
       }
-      await _actualizarSoloAvatar(ruta, usuario, perfilLocal, avatarAnterior);
+      await _actualizarSoloAvatar(ruta, usuario, avatarAnterior);
     } on Failure catch (f) {
       if (mounted) {
         mostrarErrorEnSnackbar(context, f);
@@ -509,23 +441,18 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
 
   Future<void> _actualizarSoloAvatar(
     String nuevaRuta,
-    Usuario? usuario,
-    PerfilAlumnoEts perfilLocal,
+    Usuario usuario,
     String avatarAnterior,
   ) async {
+    if (!mounted || ref.read(idCuentaActivaProvider) != usuario.id) return;
     try {
-      if (usuario != null) {
-        await ref.read(sesionAuthProvider.notifier).actualizarPerfil(
-              nombreCompleto: usuario.nombreCompleto,
-              correo: usuario.correo.isNotEmpty
-                  ? usuario.correo
-                  : '${usuario.nombreUsuario}@escom.ipn.mx',
-              boleta: usuario.boleta,
-              avatarPath: nuevaRuta,
-            );
-      }
-      await ref.read(perfilAlumnoProvider.notifier).guardar(
-            perfilLocal.copyWith(avatarPath: nuevaRuta),
+      await ref.read(sesionAuthProvider.notifier).actualizarPerfil(
+            nombreCompleto: usuario.nombreCompleto,
+            correo: usuario.correo.isNotEmpty
+                ? usuario.correo
+                : '${usuario.nombreUsuario}@escom.ipn.mx',
+            boleta: usuario.boleta,
+            avatarPath: nuevaRuta,
           );
       if (avatarAnterior.isNotEmpty && avatarAnterior != nuevaRuta) {
         await sl<MediaPickerService>().eliminarArchivoLocal(avatarAnterior);
@@ -550,11 +477,7 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
     }
   }
 
-  Future<void> _guardarDatos(
-    Usuario? usuario,
-    PerfilAlumnoEts perfilLocal,
-    String avatarPath,
-  ) async {
+  Future<void> _guardarDatos(String avatarPath) async {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
@@ -562,20 +485,11 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
     try {
       final String nombre = _nombreCtrl.text.trim();
       final String boleta = _boletaCtrl.text.trim();
-      if (usuario != null) {
-        await ref.read(sesionAuthProvider.notifier).actualizarPerfil(
-              nombreCompleto: nombre,
-              correo: _correoCtrl.text.trim(),
-              boleta: boleta,
-              avatarPath: avatarPath,
-            );
-      }
-      await ref.read(perfilAlumnoProvider.notifier).guardar(
-            PerfilAlumnoEts(
-              nombre: nombre,
-              boleta: boleta,
-              avatarPath: avatarPath,
-            ),
+      await ref.read(sesionAuthProvider.notifier).actualizarPerfil(
+            nombreCompleto: nombre,
+            correo: _correoCtrl.text.trim(),
+            boleta: boleta,
+            avatarPath: avatarPath,
           );
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -622,15 +536,11 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
         ],
       ),
     );
-    if (confirmar ?? false) {
+    if (confirmar != true || !context.mounted) return;
+    try {
       await ref.read(sesionAuthProvider.notifier).cerrarSesion();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            const SnackBar(content: Text('Sesión cerrada y token JWT revocado')),
-          );
-      }
+    } on Failure catch (error) {
+      if (context.mounted) mostrarErrorEnSnackbar(context, error);
     }
   }
 }

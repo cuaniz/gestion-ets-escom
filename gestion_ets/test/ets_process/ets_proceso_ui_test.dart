@@ -8,6 +8,7 @@ import 'package:gestion_ets/features/ets_process/domain/entities/ets_proceso_mod
 import 'package:gestion_ets/features/exams/domain/entities/examen.dart';
 import 'package:gestion_ets/features/exams/domain/repositories/examen_repository.dart';
 import 'package:gestion_ets/features/exams/presentation/widgets/filtros_busqueda_bar.dart';
+import 'package:gestion_ets/features/favorites/data/datasources/favoritos_local_datasource.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -65,10 +66,12 @@ void main() {
       expect(ds.leerConvocatoria().periodo, 'ETS Especial 2026-2');
       expect(ds.leerConvocatoria().costoPorExamen, 40.0);
 
-      await ds.guardarChecklist(<String, bool>{'pago_compactado': true});
-      expect(ds.leerChecklist()['pago_compactado'], isTrue);
+      await ds.guardarChecklist(
+          'cuenta-a', <String, bool>{'pago_compactado': true});
+      expect(ds.leerChecklist('cuenta-a')['pago_compactado'], isTrue);
+      expect(ds.leerChecklist('cuenta-b')['pago_compactado'], isFalse);
 
-      await ds.guardarSeguimientos(<String, SeguimientoExamen>{
+      await ds.guardarSeguimientos('cuenta-a', <String, SeguimientoExamen>{
         'e1': const SeguimientoExamen(
           examenId: 'e1',
           paso: PasoTramiteEts.registradoSaes,
@@ -78,11 +81,22 @@ void main() {
           calificacion: 9.0,
         ),
       });
-      final SeguimientoExamen? seg = ds.leerSeguimientos()['e1'];
+      final SeguimientoExamen? seg = ds.leerSeguimientos('cuenta-a')['e1'];
       expect(seg?.paso, PasoTramiteEts.registradoSaes);
       expect(seg?.comprobanteImpreso, isTrue);
       expect(seg?.comprobanteFotoPath, '/media/comprobantes/voucher.jpg');
       expect(seg?.calificacion, 9.0);
+      expect(ds.leerSeguimientos('cuenta-b'), isEmpty);
+
+      final FavoritosLocalDataSource agendaA =
+          FavoritosLocalDataSource(prefs, 'cuenta-a');
+      final FavoritosLocalDataSource agendaB =
+          FavoritosLocalDataSource(prefs, 'cuenta-b');
+      await agendaA.guardarIds(<String>{'e1'});
+      expect(await agendaA.obtenerIds(), <String>{'e1'});
+      expect(await agendaB.obtenerIds(), isEmpty);
+      await agendaB.limpiar();
+      expect(await agendaA.obtenerIds(), <String>{'e1'});
 
       await ds.guardarPerfilAlumno(
         const PerfilAlumnoEts(

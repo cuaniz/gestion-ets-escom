@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/error/failures.dart';
+import '../../../../core/widgets/error_view.dart';
 import '../../../../routing/app_router.dart';
 import '../../../auth/domain/entities/usuario.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -130,14 +132,11 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
       ),
     );
 
-    if (confirmar ?? false) {
+    if (confirmar != true || !context.mounted) return;
+    try {
       await ref.read(sesionAuthProvider.notifier).cerrarSesion();
-      if (context.mounted) {
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          RutasApp.inicio,
-          (Route<dynamic> ruta) => false,
-        );
-      }
+    } on Failure catch (error) {
+      if (context.mounted) mostrarErrorEnSnackbar(context, error);
     }
   }
 }

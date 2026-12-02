@@ -38,6 +38,7 @@ class ExamenesAdminScreen extends ConsumerWidget {
         data: (List<Examen> lista) => _Listado(examenes: lista),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'nuevo-examen',
         onPressed: () => _abrirFormulario(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Nuevo examen'),

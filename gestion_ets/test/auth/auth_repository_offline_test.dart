@@ -74,7 +74,51 @@ void main() {
     repo = AuthRepositoryImpl(remoto: _RemotoSinConexion(), local: local);
   });
 
-  test('registro offline crea cuenta con hash, emite JWT y mantiene sesión', () async {
+  test('puede prepararse un administrador después de registrar un estudiante',
+      () async {
+    final Usuario estudiante = await repo.registrarUsuario(
+      nombreCompleto: 'Ana Estudiante',
+      correo: 'ana@example.test',
+      contrasena: 'Estudiante1!',
+      preguntaSeguridad: '¿Primera mascota?',
+      respuestaSeguridad: 'Toby',
+    );
+    await repo.cerrarSesion();
+    expect(estudiante.rol, RolUsuario.estudiante);
+    expect(await store.tieneCuentaAdministrativa(), isFalse);
+
+    final Usuario administrador = await local.registrarUsuarioLocal(
+      nombreCompleto: 'Administrador de prueba',
+      correo: 'gestion@example.test',
+      contrasenaPlana: 'PruebaAdmin1!',
+      preguntaSeguridad: '¿Primera mascota?',
+      respuestaSeguridad: 'Coco',
+      prepararDemo: true,
+    );
+    expect(await repo.obtenerSesionActual(), isNull);
+    expect(await store.tieneCuentaAdministrativa(), isTrue);
+
+    final Usuario sesion = await repo.iniciarSesion(
+      nombreUsuario: administrador.correo,
+      contrasena: 'PruebaAdmin1!',
+    );
+    expect(sesion.rol, RolUsuario.administrador);
+    expect((await repo.obtenerSesionActual())?.id, administrador.id);
+    await expectLater(
+      local.registrarUsuarioLocal(
+        nombreCompleto: 'Segundo administrador',
+        correo: 'segundo@example.test',
+        contrasenaPlana: 'PruebaAdmin2!',
+        preguntaSeguridad: '¿Primera mascota?',
+        respuestaSeguridad: 'Coco',
+        prepararDemo: true,
+      ),
+      throwsA(isA<CacheException>()),
+    );
+  });
+
+  test('registro offline crea cuenta con hash, emite JWT y mantiene sesión',
+      () async {
     expect(await repo.existenUsuariosLocales(), isFalse);
 
     final Usuario creado = await repo.registrarUsuario(

@@ -20,11 +20,6 @@ import '../../features/exams/data/repositories/examen_repository_impl.dart';
 import '../../features/exams/domain/repositories/examen_repository.dart';
 import '../../features/exams/domain/usecases/buscar_examenes_usecase.dart';
 import '../../features/export/domain/calendario_telefono_service.dart';
-import '../../features/favorites/data/datasources/favoritos_local_datasource.dart';
-import '../../features/favorites/data/repositories/favoritos_repository_impl.dart';
-import '../../features/favorites/domain/repositories/favoritos_repository.dart';
-import '../../features/favorites/domain/usecases/alternar_favorito_usecase.dart';
-import '../../features/favorites/domain/usecases/limpiar_favoritos_usecase.dart';
 import '../../features/notifications/domain/notificacion_service.dart';
 import '../local/app_database.dart';
 import '../local/seed/sembrador_datos.dart';
@@ -98,11 +93,7 @@ Future<void> inicializarDependencias() async {
     () => CatalogoRepositoryImpl(remoto: sl(), local: sl()),
   );
 
-  // --- Feature: favorites & ets_process ---
-  sl.registerLazySingleton<FavoritosLocalDataSource>(() => FavoritosLocalDataSource(sl()));
-  sl.registerLazySingleton<FavoritosRepository>(() => FavoritosRepositoryImpl(sl()));
-  sl.registerLazySingleton<AlternarFavoritoUseCase>(() => AlternarFavoritoUseCase(sl()));
-  sl.registerLazySingleton<LimpiarFavoritosUseCase>(() => LimpiarFavoritosUseCase(sl()));
+  // --- Calendario y trámite ETS ---
   sl.registerLazySingleton<CalendarioTelefonoService>(
     () => CalendarioTelefonoService(sl<SharedPreferences>()),
   );
