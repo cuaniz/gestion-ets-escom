@@ -138,4 +138,68 @@ void main() {
     expect(desdeFila.indicaciones, original.indicaciones);
     expect(desdeFila.fecha.toUtc(), original.fecha.toUtc());
   });
+
+  group('Campos del calendario oficial (versión 7)', () {
+    ExamenModel conCamposOficiales({bool? requiereProyecto}) => ExamenModel(
+          id: 'o1',
+          unidadAprendizaje: 'Sistemas Operativos',
+          carreraId: 'isc',
+          carreraNombre: 'ISC',
+          semestre: 0,
+          fecha: DateTime.utc(2026, 8, 28, 8),
+          turno: Turno.matutino,
+          salonId: 'salon-2105-ls2',
+          salonNombre: '2105/LS2',
+          profesorEvaluador: 'Coordinador',
+          plan: '2020',
+          periodo: '2026-2',
+          coordinadorCorreo: 'coordinador@example.test',
+          salonAnterior: '4113',
+          requiereProyecto: requiereProyecto,
+          requiereCorreo: true,
+        );
+
+    test('se conservan al pasar por la fila local de SQLite', () {
+      for (final bool? valor in <bool?>[true, false, null]) {
+        final ExamenModel original = conCamposOficiales(requiereProyecto: valor);
+        final ExamenModel copia =
+            ExamenModel.desdeFilaLocal(original.aFilaLocal());
+
+        expect(copia.plan, '2020');
+        expect(copia.periodo, '2026-2');
+        expect(copia.coordinadorCorreo, 'coordinador@example.test');
+        expect(copia.salonAnterior, '4113');
+        expect(copia.huboCambioDeSalon, isTrue);
+        expect(copia.requiereProyecto, valor,
+            reason: 'true, false y "no se sabe" deben distinguirse');
+        expect(copia.requiereCorreo, isTrue);
+        expect(copia.tieneSemestre, isFalse);
+      }
+    });
+
+    test('se conservan en JSON', () {
+      final ExamenModel original = conCamposOficiales(requiereProyecto: true);
+      final ExamenModel copia = ExamenModel.fromJson(original.toJson());
+      expect(copia.salonAnterior, '4113');
+      expect(copia.requiereProyecto, isTrue);
+      expect(copia.requiereCorreo, isTrue);
+      expect(copia.periodo, '2026-2');
+    });
+
+    test('una fila de la versión 6 (sin columnas nuevas) usa valores vacíos', () {
+      final Map<String, dynamic> filaV6 = conCamposOficiales().aFilaLocal()
+        ..remove('plan')
+        ..remove('periodo')
+        ..remove('coordinador_correo')
+        ..remove('salon_anterior')
+        ..remove('requiere_proyecto')
+        ..remove('requiere_correo');
+      final ExamenModel copia = ExamenModel.desdeFilaLocal(filaV6);
+      expect(copia.plan, isEmpty);
+      expect(copia.salonAnterior, isEmpty);
+      expect(copia.huboCambioDeSalon, isFalse);
+      expect(copia.requiereProyecto, isNull);
+      expect(copia.requiereCorreo, isFalse);
+    });
+  });
 }

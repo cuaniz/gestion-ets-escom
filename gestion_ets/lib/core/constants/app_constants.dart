@@ -32,7 +32,9 @@ class AppConstants {
   // v4: agrega la tabla `usuarios` (registro, perfil y recuperación offline).
   // v5: agrega `estado_sync` a `examenes` (cola de cambios pendientes offline).
   // v6: agrega `proyecto_url`, `guia_url` y `nota_profesor` (material del profesor).
-  static const int databaseVersion = 6;
+  // v7: agrega `plan`, `periodo`, `coordinador_correo`, `salon_anterior`,
+  //     `requiere_proyecto` y `requiere_correo` (calendario oficial).
+  static const int databaseVersion = 7;
 
   static const String tableExamenes = 'examenes';
   static const String tableCarreras = 'carreras';

@@ -21,6 +21,12 @@ class ExamenModel extends Examen {
     super.proyectoUrl = '',
     super.guiaUrl = '',
     super.notaProfesor = '',
+    super.plan = '',
+    super.periodo = '',
+    super.coordinadorCorreo = '',
+    super.salonAnterior = '',
+    super.requiereProyecto,
+    super.requiereCorreo = false,
   });
 
   /// Construye el modelo a partir del JSON devuelto por el backend.
@@ -44,6 +50,12 @@ class ExamenModel extends Examen {
       proyectoUrl: json['proyectoUrl'] as String? ?? '',
       guiaUrl: json['guiaUrl'] as String? ?? '',
       notaProfesor: json['notaProfesor'] as String? ?? '',
+      plan: json['plan']?.toString() ?? '',
+      periodo: json['periodo']?.toString() ?? '',
+      coordinadorCorreo: json['coordinadorCorreo'] as String? ?? '',
+      salonAnterior: json['salonAnterior'] as String? ?? '',
+      requiereProyecto: json['requiereProyecto'] as bool?,
+      requiereCorreo: json['requiereCorreo'] as bool? ?? false,
     );
   }
 
@@ -66,6 +78,12 @@ class ExamenModel extends Examen {
       'proyectoUrl': proyectoUrl,
       'guiaUrl': guiaUrl,
       'notaProfesor': notaProfesor,
+      'plan': plan,
+      'periodo': periodo,
+      'coordinadorCorreo': coordinadorCorreo,
+      'salonAnterior': salonAnterior,
+      'requiereProyecto': requiereProyecto,
+      'requiereCorreo': requiereCorreo,
     };
   }
 
@@ -88,6 +106,14 @@ class ExamenModel extends Examen {
       'proyecto_url': proyectoUrl,
       'guia_url': guiaUrl,
       'nota_profesor': notaProfesor,
+      'plan': plan,
+      'periodo': periodo,
+      'coordinador_correo': coordinadorCorreo,
+      'salon_anterior': salonAnterior,
+      // SQLite no tiene booleanos: 1/0, y NULL cuando no se sabe.
+      'requiere_proyecto':
+          requiereProyecto == null ? null : (requiereProyecto! ? 1 : 0),
+      'requiere_correo': requiereCorreo ? 1 : 0,
     };
   }
 
@@ -111,6 +137,16 @@ class ExamenModel extends Examen {
       proyectoUrl: fila['proyecto_url'] as String? ?? '',
       guiaUrl: fila['guia_url'] as String? ?? '',
       notaProfesor: fila['nota_profesor'] as String? ?? '',
+      plan: fila['plan'] as String? ?? '',
+      periodo: fila['periodo'] as String? ?? '',
+      coordinadorCorreo: fila['coordinador_correo'] as String? ?? '',
+      salonAnterior: fila['salon_anterior'] as String? ?? '',
+      requiereProyecto: switch (fila['requiere_proyecto']) {
+        1 => true,
+        0 => false,
+        _ => null,
+      },
+      requiereCorreo: fila['requiere_correo'] == 1,
     );
   }
 
@@ -132,6 +168,12 @@ class ExamenModel extends Examen {
       proyectoUrl: examen.proyectoUrl,
       guiaUrl: examen.guiaUrl,
       notaProfesor: examen.notaProfesor,
+      plan: examen.plan,
+      periodo: examen.periodo,
+      coordinadorCorreo: examen.coordinadorCorreo,
+      salonAnterior: examen.salonAnterior,
+      requiereProyecto: examen.requiereProyecto,
+      requiereCorreo: examen.requiereCorreo,
     );
   }
 }

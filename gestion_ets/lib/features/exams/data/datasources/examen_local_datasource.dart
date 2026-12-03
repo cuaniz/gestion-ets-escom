@@ -73,7 +73,9 @@ class ExamenLocalDataSource {
         argumentos.add(filtros.carreraId);
       }
       if (filtros.semestre != null) {
-        condiciones.add('semestre = ?');
+        // Semestre 0 = desconocido (materias que no aparecen en los planes,
+        // como las optativas): el filtro no las oculta.
+        condiciones.add('(semestre = ? OR semestre = 0)');
         argumentos.add(filtros.semestre);
       }
       if (filtros.turno != null) {

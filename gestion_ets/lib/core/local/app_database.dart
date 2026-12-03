@@ -69,6 +69,19 @@ class AppDatabase {
             );
           }
         }
+        if (versionAnterior < 7) {
+          for (final String columna in columnasTextoV7) {
+            await db.execute(
+              "ALTER TABLE ${AppConstants.tableExamenes} ADD COLUMN $columna TEXT NOT NULL DEFAULT ''",
+            );
+          }
+          await db.execute(
+            'ALTER TABLE ${AppConstants.tableExamenes} ADD COLUMN requiere_proyecto INTEGER',
+          );
+          await db.execute(
+            'ALTER TABLE ${AppConstants.tableExamenes} ADD COLUMN requiere_correo INTEGER NOT NULL DEFAULT 0',
+          );
+        }
       },
       onCreate: (Database db, int version) async {
         await db.execute('''
@@ -106,7 +119,13 @@ class AppDatabase {
             estado_sync TEXT NOT NULL DEFAULT 'sincronizado',
             proyecto_url TEXT NOT NULL DEFAULT '',
             guia_url TEXT NOT NULL DEFAULT '',
-            nota_profesor TEXT NOT NULL DEFAULT ''
+            nota_profesor TEXT NOT NULL DEFAULT '',
+            plan TEXT NOT NULL DEFAULT '',
+            periodo TEXT NOT NULL DEFAULT '',
+            coordinador_correo TEXT NOT NULL DEFAULT '',
+            salon_anterior TEXT NOT NULL DEFAULT '',
+            requiere_proyecto INTEGER,
+            requiere_correo INTEGER NOT NULL DEFAULT 0
           )
         ''');
 
@@ -122,6 +141,14 @@ class AppDatabase {
       },
     );
   }
+
+  /// Columnas de texto que agrega la versión 7 (datos del calendario oficial).
+  static const List<String> columnasTextoV7 = <String>[
+    'plan',
+    'periodo',
+    'coordinador_correo',
+    'salon_anterior',
+  ];
 
   /// Tabla local de **usuarios registrados** (autenticación offline-first con
   /// contraseñas y respuestas de seguridad guardadas como hash PBKDF2 con sal).

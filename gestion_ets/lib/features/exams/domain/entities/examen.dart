@@ -59,6 +59,12 @@ class Examen {
     this.proyectoUrl = '',
     this.guiaUrl = '',
     this.notaProfesor = '',
+    this.plan = '',
+    this.periodo = '',
+    this.coordinadorCorreo = '',
+    this.salonAnterior = '',
+    this.requiereProyecto,
+    this.requiereCorreo = false,
   });
 
   final String id;
@@ -98,6 +104,34 @@ class Examen {
   /// Nota libre del profesor para los sustentantes (vacía si no dejó ninguna).
   final String notaProfesor;
 
+  /// Plan de estudios (p. ej. `2020`), tal como lo publica el calendario
+  /// oficial. Vacío en exámenes capturados a mano antes de la versión 7.
+  final String plan;
+
+  /// Semestre escolar del calendario, p. ej. `2026-2`.
+  final String periodo;
+
+  /// Correo del coordinador del ETS (para escribirle desde el detalle).
+  final String coordinadorCorreo;
+
+  /// Salón anterior cuando el calendario oficial anuncia un cambio
+  /// (`4113-->CAMBIA A 2105/LS2`); vacío si no hubo cambio.
+  final String salonAnterior;
+
+  /// Según la nota del coordinador: `true` si se requiere proyecto, `false`
+  /// si dice que no, `null` si no lo menciona.
+  final bool? requiereProyecto;
+
+  /// `true` si la nota pide enviar un correo (p. ej. para recibir el
+  /// proyecto).
+  final bool requiereCorreo;
+
+  /// El calendario oficial no publica el semestre: se deduce de los planes
+  /// de estudio y vale 0 cuando la materia no aparece (p. ej. optativas).
+  bool get tieneSemestre => semestre > 0;
+
+  bool get huboCambioDeSalon => salonAnterior.trim().isNotEmpty;
+
   bool get tieneProyecto => proyectoUrl.trim().isNotEmpty;
   bool get tieneGuia => guiaUrl.trim().isNotEmpty;
   bool get tieneNota => notaProfesor.trim().isNotEmpty;
@@ -122,6 +156,12 @@ class Examen {
     String? proyectoUrl,
     String? guiaUrl,
     String? notaProfesor,
+    String? plan,
+    String? periodo,
+    String? coordinadorCorreo,
+    String? salonAnterior,
+    bool? requiereProyecto,
+    bool? requiereCorreo,
   }) {
     return Examen(
       id: id ?? this.id,
@@ -140,6 +180,12 @@ class Examen {
       proyectoUrl: proyectoUrl ?? this.proyectoUrl,
       guiaUrl: guiaUrl ?? this.guiaUrl,
       notaProfesor: notaProfesor ?? this.notaProfesor,
+      plan: plan ?? this.plan,
+      periodo: periodo ?? this.periodo,
+      coordinadorCorreo: coordinadorCorreo ?? this.coordinadorCorreo,
+      salonAnterior: salonAnterior ?? this.salonAnterior,
+      requiereProyecto: requiereProyecto ?? this.requiereProyecto,
+      requiereCorreo: requiereCorreo ?? this.requiereCorreo,
     );
   }
 
