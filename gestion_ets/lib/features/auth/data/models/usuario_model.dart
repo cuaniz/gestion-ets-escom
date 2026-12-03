@@ -16,6 +16,7 @@ class UsuarioModel extends Usuario {
     super.preguntaSeguridad = '',
     this.respuestaSeguridadHash = '',
     this.creadoEn = '',
+    this.uidNube = '',
   });
 
   /// Hash `sal:hash` generado por [PasswordHasher.encriptar].
@@ -26,6 +27,12 @@ class UsuarioModel extends Usuario {
 
   /// Marca de tiempo ISO-8601 de creación de la cuenta.
   final String creadoEn;
+
+  /// UID de la cuenta en Firebase Authentication; vacío si la cuenta solo
+  /// existe en este teléfono. Permite reconocer la cuenta aunque cambie de
+  /// correo, sin cambiar su `id` local (del que dependen Mis ETS y el
+  /// seguimiento guardados en el dispositivo).
+  final String uidNube;
 
   factory UsuarioModel.fromJson(Map<String, dynamic> json) {
     final String correo = (json['correo'] as String? ?? json['email'] as String? ?? '').trim();
@@ -42,6 +49,7 @@ class UsuarioModel extends Usuario {
       contrasenaEncriptada: json['contrasenaEncriptada'] as String? ?? '',
       respuestaSeguridadHash: json['respuestaSeguridadHash'] as String? ?? '',
       creadoEn: json['creadoEn'] as String? ?? '',
+      uidNube: json['uidNube'] as String? ?? '',
     );
   }
 
@@ -60,6 +68,7 @@ class UsuarioModel extends Usuario {
       preguntaSeguridad: map['pregunta_seguridad'] as String? ?? '',
       respuestaSeguridadHash: map['respuesta_seguridad_hash'] as String? ?? '',
       creadoEn: map['creado_en'] as String? ?? '',
+      uidNube: map['uid_nube'] as String? ?? '',
     );
   }
 
@@ -75,6 +84,7 @@ class UsuarioModel extends Usuario {
       'avatarPath': avatarPath,
       'preguntaSeguridad': preguntaSeguridad,
       'creadoEn': creadoEn,
+      'uidNube': uidNube,
     };
   }
 
@@ -94,6 +104,7 @@ class UsuarioModel extends Usuario {
       'creado_en': creadoEn.isNotEmpty
           ? creadoEn
           : DateTime.now().toUtc().toIso8601String(),
+      'uid_nube': uidNube,
     };
   }
 
@@ -123,6 +134,7 @@ class UsuarioModel extends Usuario {
     String? contrasenaEncriptada,
     String? respuestaSeguridadHash,
     String? creadoEn,
+    String? uidNube,
   }) {
     return UsuarioModel(
       id: id ?? this.id,
@@ -137,6 +149,7 @@ class UsuarioModel extends Usuario {
       respuestaSeguridadHash:
           respuestaSeguridadHash ?? this.respuestaSeguridadHash,
       creadoEn: creadoEn ?? this.creadoEn,
+      uidNube: uidNube ?? this.uidNube,
     );
   }
 

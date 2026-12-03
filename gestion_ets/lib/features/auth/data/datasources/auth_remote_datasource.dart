@@ -1,102 +1,54 @@
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/network/api_client.dart';
-import '../../domain/entities/usuario.dart';
 import '../models/usuario_model.dart';
 
-/// Respuesta remota de autenticación que incluye perfil de usuario y JWT.
+/// Respuesta de la nube al iniciar sesión o registrarse.
 class AuthRemoteResponse {
-  const AuthRemoteResponse({required this.usuario, this.token});
+  const AuthRemoteResponse({required this.usuario});
 
+  /// Cuenta tal como está en la nube. Su `id` y `uidNube` son el UID de
+  /// Firebase y su `rol` es el que dice Firestore (fuente de verdad).
   final UsuarioModel usuario;
-  final String? token;
 }
 
-/// Fuente de datos remota: valida y sincroniza cuentas contra el backend vía
-/// HTTPS con soporte de tokens JWT.
-class AuthRemoteDataSource {
-  const AuthRemoteDataSource(this._cliente);
-
-  final ApiClient _cliente;
-
+/// Contrato de la autenticación en la nube (implementado con Firebase en
+/// [FirebaseAuthRemoteDataSource]).
+///
+/// Errores esperados (los traduce el repositorio a `Failure`):
+/// - `NoConnectionException` / `TimeoutException`: sin internet o Firebase
+///   no disponible → el repositorio sigue con la copia local.
+/// - `CredencialesInvalidasException`: correo o contraseña incorrectos.
+/// - `CorreoEnUsoException`: ya existe una cuenta en la nube con ese correo.
+/// - `ServerException`: cualquier otro rechazo (contraseña débil, etc.).
+abstract interface class AuthRemoteDataSource {
   Future<AuthRemoteResponse> iniciarSesion({
-    required String nombreUsuario,
+    required String correo,
     required String contrasena,
-  }) async {
-    final dynamic respuesta = await _cliente.publicar(
-      AppConstants.endpointLogin,
-      cuerpo: <String, dynamic>{
-        'correo': nombreUsuario,
-        'nombreUsuario': nombreUsuario,
-        'contrasena': contrasena,
-      },
-    );
-    return _parsearRespuesta(respuesta as Map<String, dynamic>);
-  }
+  });
 
+  /// Crea la cuenta en la nube, siempre con rol de estudiante: el rol de
+  /// administrador solo se asigna desde la consola de Firebase.
   Future<AuthRemoteResponse> registrarUsuario({
     required String nombreCompleto,
     required String correo,
     required String contrasena,
     String boleta = '',
-    RolUsuario rol = RolUsuario.estudiante,
-    required String preguntaSeguridad,
-    required String respuestaSeguridad,
-  }) async {
-    final dynamic respuesta = await _cliente.publicar(
-      AppConstants.endpointRegistro,
-      cuerpo: <String, dynamic>{
-        'nombreCompleto': nombreCompleto,
-        'correo': correo,
-        'contrasena': contrasena,
-        'boleta': boleta,
-        'rol': rol.name,
-        'preguntaSeguridad': preguntaSeguridad,
-        'respuestaSeguridad': respuestaSeguridad,
-      },
-    );
-    return _parsearRespuesta(respuesta as Map<String, dynamic>);
-  }
+  });
 
-  Future<void> recuperarContrasena({
-    required String correo,
-    required String respuestaSeguridad,
-    required String nuevaContrasena,
-  }) async {
-    await _cliente.publicar(
-      AppConstants.endpointRecuperar,
-      cuerpo: <String, dynamic>{
-        'correo': correo,
-        'respuestaSeguridad': respuestaSeguridad,
-        'nuevaContrasena': nuevaContrasena,
-      },
-    );
-  }
+  /// Envía el correo de Firebase para restablecer la contraseña.
+  Future<void> enviarCorreoRecuperacion(String correo);
 
-  Future<UsuarioModel> actualizarPerfil({
+  /// Actualiza nombre y boleta. Si [correo] cambió, Firebase envía un correo
+  /// de confirmación y devuelve `true`: el correo nuevo solo se aplica cuando
+  /// el usuario lo confirma.
+  Future<bool> actualizarPerfil({
     required String nombreCompleto,
     required String correo,
     String boleta = '',
-  }) async {
-    final dynamic respuesta = await _cliente.actualizar(
-      AppConstants.endpointPerfil,
-      cuerpo: <String, dynamic>{
-        'nombreCompleto': nombreCompleto,
-        'correo': correo,
-        'boleta': boleta,
-      },
-    );
-    return UsuarioModel.fromJson(respuesta as Map<String, dynamic>);
-  }
+  });
 
-  AuthRemoteResponse _parsearRespuesta(Map<String, dynamic> mapa) {
-    final String? token =
-        (mapa['token'] ?? mapa['accessToken'] ?? mapa['jwt']) as String?;
-    final Object? nodoUsuario = mapa['usuario'] ?? mapa['user'];
-    final Map<String, dynamic> datosUsuario =
-        nodoUsuario is Map<String, dynamic> ? nodoUsuario : mapa;
-    return AuthRemoteResponse(
-      usuario: UsuarioModel.fromJson(datosUsuario),
-      token: token,
-    );
-  }
+  Future<void> cambiarContrasena({
+    required String contrasenaActual,
+    required String nuevaContrasena,
+  });
+
+  Future<void> cerrarSesion();
 }

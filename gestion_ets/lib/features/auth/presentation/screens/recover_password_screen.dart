@@ -7,9 +7,10 @@ import '../../domain/usecases/registrar_usuario_usecase.dart';
 import '../providers/auth_provider.dart';
 
 /// Pantalla de **Recuperación de contraseña olvidada (RF1 — Control de Sesión)**:
-/// 1) Verifica el correo y consulta la pregunta de seguridad de la cuenta.
-/// 2) Comprueba la respuesta (comparación segura contra hash) y actualiza la
-///    contraseña con nueva sal aleatoria, revocando sesiones anteriores.
+/// - **Con internet:** Firebase envía al correo un enlace para crear una
+///   contraseña nueva (sirve para la cuenta en la nube).
+/// - **Sin internet:** se verifica la pregunta de seguridad (comparación
+///   segura contra hash) y se cambia la contraseña **solo en este teléfono**.
 class RecoverPasswordScreen extends ConsumerStatefulWidget {
   const RecoverPasswordScreen({super.key});
 
@@ -26,6 +27,7 @@ class _RecoverPasswordScreenState extends ConsumerState<RecoverPasswordScreen> {
   final TextEditingController _confirmarPassCtrl = TextEditingController();
 
   String? _preguntaEncontrada;
+  bool _correoEnviado = false;
   bool _cargando = false;
   bool _ocultarPass = true;
 
@@ -66,17 +68,20 @@ class _RecoverPasswordScreenState extends ConsumerState<RecoverPasswordScreen> {
                       const SizedBox(height: 10),
                       Text(
                         _preguntaEncontrada == null
-                            ? 'Paso 1: Identifica tu cuenta'
-                            : 'Paso 2: Verifica y crea una nueva contraseña',
+                            ? 'Escribe el correo de tu cuenta'
+                            : 'Verifica y crea una nueva contraseña',
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _correoCtrl,
-                        enabled: !_cargando && _preguntaEncontrada == null,
+                        enabled: !_cargando &&
+                            _preguntaEncontrada == null &&
+                            !_correoEnviado,
                         keyboardType: TextInputType.emailAddress,
                         decoration: const InputDecoration(
                           labelText: 'Correo electrónico registrado',
@@ -87,25 +92,67 @@ class _RecoverPasswordScreenState extends ConsumerState<RecoverPasswordScreen> {
                                 ? null
                                 : 'Ingresa un correo electrónico válido',
                       ),
-                      if (_preguntaEncontrada == null) ...<Widget>[
-                        const SizedBox(height: 20),
-                        FilledButton.icon(
-                          onPressed: _cargando ? null : _buscarCuenta,
-                          icon: _cargando
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.search_rounded),
-                          label: const Text('Continuar'),
-                        ),
-                      ] else ...<Widget>[
+                      if (_preguntaEncontrada == null &&
+                          _correoEnviado) ...<Widget>[
                         const SizedBox(height: 16),
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: esquema.primaryContainer.withValues(alpha: 0.55),
+                            color: esquema.primaryContainer
+                                .withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'Si hay una cuenta con ese correo, te enviamos un '
+                            'enlace para crear una contraseña nueva. Revisa '
+                            'también la carpeta de spam.',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('Volver a iniciar sesión'),
+                        ),
+                      ] else if (_preguntaEncontrada == null) ...<Widget>[
+                        const SizedBox(height: 20),
+                        FilledButton.icon(
+                          onPressed: _cargando ? null : _enviarCorreo,
+                          icon: _cargando
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.mark_email_read_outlined),
+                          label: const Text('Enviar enlace a mi correo'),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: _cargando ? null : _buscarCuenta,
+                          icon: const Icon(Icons.wifi_off_rounded, size: 18),
+                          label: const Text(
+                            'Sin internet: usar mi pregunta de seguridad',
+                          ),
+                        ),
+                      ] else ...<Widget>[
+                        const SizedBox(height: 12),
+                        Text(
+                          'Este cambio aplica solo en este teléfono. Para tu '
+                          'cuenta en la nube usa el enlace por correo cuando '
+                          'tengas internet.',
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: esquema.onSurfaceVariant,
+                                  ),
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: esquema.primaryContainer
+                                .withValues(alpha: 0.55),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(
@@ -146,7 +193,8 @@ class _RecoverPasswordScreenState extends ConsumerState<RecoverPasswordScreen> {
                           obscureText: _ocultarPass,
                           decoration: InputDecoration(
                             labelText: 'Nueva contraseña',
-                            hintText: 'Mín. 8 caracteres, 1 mayúscula y 1 número',
+                            hintText:
+                                'Mín. 8 caracteres, 1 mayúscula y 1 número',
                             prefixIcon: const Icon(Icons.lock_outline_rounded),
                             suffixIcon: IconButton(
                               icon: Icon(
@@ -167,7 +215,8 @@ class _RecoverPasswordScreenState extends ConsumerState<RecoverPasswordScreen> {
                           obscureText: _ocultarPass,
                           decoration: const InputDecoration(
                             labelText: 'Confirmar nueva contraseña',
-                            prefixIcon: Icon(Icons.check_circle_outline_rounded),
+                            prefixIcon:
+                                Icon(Icons.check_circle_outline_rounded),
                           ),
                           validator: (String? v) => v != _nuevaPassCtrl.text
                               ? 'Las contraseñas no coinciden'
@@ -180,7 +229,8 @@ class _RecoverPasswordScreenState extends ConsumerState<RecoverPasswordScreen> {
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
                                 )
                               : const Icon(Icons.verified_user_outlined),
                           label: const Text('Restablecer contraseña'),
@@ -207,6 +257,29 @@ class _RecoverPasswordScreenState extends ConsumerState<RecoverPasswordScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _enviarCorreo() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+    setState(() => _cargando = true);
+    try {
+      await ref
+          .read(sesionAuthProvider.notifier)
+          .enviarCorreoRecuperacion(_correoCtrl.text.trim());
+      if (mounted) {
+        setState(() => _correoEnviado = true);
+      }
+    } on Failure catch (f) {
+      if (mounted) {
+        mostrarErrorEnSnackbar(context, f);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _cargando = false);
+      }
+    }
   }
 
   Future<void> _buscarCuenta() async {

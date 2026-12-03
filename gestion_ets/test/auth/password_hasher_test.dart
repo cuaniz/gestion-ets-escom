@@ -10,7 +10,8 @@ import 'package:gestion_ets/core/utils/password_hasher.dart';
 /// pudiendo iniciar sesión.
 void main() {
   group('PasswordHasher', () {
-    test('guarda pbkdf2-sha256\$iteraciones\$sal\$hash sin exponer la contraseña',
+    test(
+        'guarda pbkdf2-sha256\$iteraciones\$sal\$hash sin exponer la contraseña',
         () async {
       final String almacenado = await PasswordHasher.encriptar('admin123');
       final List<String> partes = almacenado.split(r'$');
@@ -38,12 +39,14 @@ void main() {
       final String a = await PasswordHasher.encriptar('misma');
       final String b = await PasswordHasher.encriptar('misma');
       expect(a, isNot(equals(b)),
-          reason: 'Sin sal aleatoria el sistema sería vulnerable a rainbow tables');
+          reason:
+              'Sin sal aleatoria el sistema sería vulnerable a rainbow tables');
       expect(await PasswordHasher.verificar('misma', a), isTrue);
       expect(await PasswordHasher.verificar('misma', b), isTrue);
     });
 
-    test('un valor almacenado mal formado no truena y devuelve false', () async {
+    test('un valor almacenado mal formado no truena y devuelve false',
+        () async {
       expect(await PasswordHasher.verificar('x', 'sin-separadores'), isFalse);
       expect(await PasswordHasher.verificar('x', ''), isFalse);
       expect(

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/dependencias_providers.dart';
-import '../../../../core/error/error_mapper.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/security/jwt_token_service.dart';
 import '../../domain/entities/usuario.dart';
@@ -70,28 +69,6 @@ class SesionAuth extends AutoDisposeAsyncNotifier<Usuario?> {
     ref.invalidate(tokenSesionInfoProvider);
   }
 
-  Future<void> prepararAdministradorDemo({
-    required String nombreCompleto,
-    required String correo,
-    required String contrasena,
-    required String preguntaSeguridad,
-    required String respuestaSeguridad,
-  }) async {
-    try {
-      await ref.read(authLocalDataSourceProvider).registrarUsuarioLocal(
-        nombreCompleto: nombreCompleto,
-        correo: correo,
-        contrasenaPlana: contrasena,
-        preguntaSeguridad: preguntaSeguridad,
-        respuestaSeguridad: respuestaSeguridad,
-        prepararDemo: true,
-      );
-      ref.invalidate(existeAdministradorDemoProvider);
-    } on Exception catch (error) {
-      throw mapearAFailure(error);
-    }
-  }
-
   Future<Usuario> actualizarPerfil({
     required String nombreCompleto,
     required String correo,
@@ -120,6 +97,11 @@ class SesionAuth extends AutoDisposeAsyncNotifier<Usuario?> {
       contrasenaActual: contrasenaActual,
       nuevaContrasena: nuevaContrasena,
     );
+  }
+
+  /// Envía el enlace de Firebase para restablecer la contraseña.
+  Future<void> enviarCorreoRecuperacion(String correo) {
+    return _recuperar.enviarCorreo(correo);
   }
 
   Future<String> consultarPreguntaSeguridad(String correo) {
@@ -163,8 +145,3 @@ final Provider<String?> idCuentaActivaProvider = Provider<String?>(
   (Ref ref) =>
       ref.watch(sesionAuthProvider.select((sesion) => sesion.valueOrNull?.id)),
 );
-
-final FutureProvider<bool> existeAdministradorDemoProvider =
-    FutureProvider<bool>(
-        (Ref ref) =>
-            ref.watch(usuariosLocalStoreProvider).tieneCuentaAdministrativa());

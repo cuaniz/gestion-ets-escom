@@ -16,7 +16,6 @@ import '../models/usuario_model.dart';
 abstract interface class UsuariosLocalStore {
   Future<void> insertar(UsuarioModel usuario);
 
-  Future<void> insertarAdministradorDemo(UsuarioModel usuario);
 
   Future<void> actualizar(UsuarioModel usuario);
 
@@ -26,7 +25,8 @@ abstract interface class UsuariosLocalStore {
 
   Future<int> contar();
 
-  Future<bool> tieneCuentaAdministrativa();
+  /// Cuenta local vinculada a la cuenta de Firebase con ese UID.
+  Future<UsuarioModel?> buscarPorUidNube(String uid);
 }
 
 /// Implementación en SQLite (`tabla usuarios`) respaldada por [AppDatabase].
@@ -36,33 +36,18 @@ class SqliteUsuariosStore implements UsuariosLocalStore {
   final AppDatabase _baseDatos;
 
   @override
-  Future<void> insertarAdministradorDemo(UsuarioModel usuario) async {
+  Future<UsuarioModel?> buscarPorUidNube(String uid) async {
+    if (uid.isEmpty) {
+      return null;
+    }
     final Database db = await _baseDatos.bd;
-    await db.transaction((Transaction transaccion) async {
-      if (await _tieneCuentaAdministrativa(transaccion)) {
-        throw const CacheException(
-            'Ya hay una cuenta administrativa en el equipo');
-      }
-      await transaccion.insert(AppConstants.tableUsuarios, usuario.toMap());
-    });
-  }
-
-  @override
-  Future<bool> tieneCuentaAdministrativa() async =>
-      _tieneCuentaAdministrativa(await _baseDatos.bd);
-
-  Future<bool> _tieneCuentaAdministrativa(DatabaseExecutor db) async {
     final List<Map<String, Object?>> filas = await db.query(
       AppConstants.tableUsuarios,
-      columns: <String>['id'],
-      where: 'rol IN (?, ?)',
-      whereArgs: <String>[
-        RolUsuario.administrador.name,
-        RolUsuario.capturista.name
-      ],
+      where: 'uid_nube = ?',
+      whereArgs: <Object>[uid],
       limit: 1,
     );
-    return filas.isNotEmpty;
+    return filas.isEmpty ? null : UsuarioModel.fromMap(filas.first);
   }
 
   @override
@@ -137,18 +122,17 @@ class InMemoryUsuariosStore implements UsuariosLocalStore {
   }
 
   @override
-  Future<void> insertarAdministradorDemo(UsuarioModel usuario) async {
-    if (_porId.values
-        .any((UsuarioModel cuenta) => cuenta.rol.esAdministrativo)) {
-      throw const CacheException(
-          'Ya hay una cuenta administrativa en el equipo');
+  Future<UsuarioModel?> buscarPorUidNube(String uid) async {
+    if (uid.isEmpty) {
+      return null;
     }
-    await insertar(usuario);
+    for (final UsuarioModel u in _porId.values) {
+      if (u.uidNube == uid) {
+        return u;
+      }
+    }
+    return null;
   }
-
-  @override
-  Future<bool> tieneCuentaAdministrativa() async =>
-      _porId.values.any((UsuarioModel cuenta) => cuenta.rol.esAdministrativo);
 
   @override
   Future<void> actualizar(UsuarioModel usuario) async {
@@ -255,7 +239,6 @@ class AuthLocalDataSource {
     RolUsuario rol = RolUsuario.estudiante,
     required String preguntaSeguridad,
     required String respuestaSeguridad,
-    bool prepararDemo = false,
   }) async {
     final String correoNorm = correo.trim().toLowerCase();
     final UsuarioModel? existente =
@@ -265,7 +248,7 @@ class AuthLocalDataSource {
     }
     // Solo la primera cuenta del dispositivo puede ser administrativa
     // (arranque inicial). Después, toda cuenta nueva es de estudiante.
-    if (!prepararDemo && rol.esAdministrativo && await _store.contar() > 0) {
+    if (rol.esAdministrativo && await _store.contar() > 0) {
       throw const CredencialesInvalidasException(
         'Solo la primera cuenta del dispositivo puede ser administrativa',
       );
@@ -280,7 +263,7 @@ class AuthLocalDataSource {
       nombreUsuario: alias,
       nombreCompleto: nombreCompleto.trim(),
       boleta: boleta.trim(),
-      rol: prepararDemo ? RolUsuario.administrador : rol,
+      rol: rol,
       preguntaSeguridad: preguntaSeguridad.trim(),
       contrasenaEncriptada: await PasswordHasher.encriptar(contrasenaPlana),
       respuestaSeguridadHash: await PasswordHasher.encriptar(
@@ -288,42 +271,71 @@ class AuthLocalDataSource {
       ),
       creadoEn: DateTime.now().toUtc().toIso8601String(),
     );
-    if (prepararDemo) {
-      await _store.insertarAdministradorDemo(nuevo);
-    } else {
-      await _store.insertar(nuevo);
-    }
+    await _store.insertar(nuevo);
     return nuevo;
   }
 
-  /// Guarda/actualiza en SQLite una cuenta validada por backend para permitir
-  /// continuidad offline con su hash seguro.
-  Future<void> respaldarUsuarioRemoto(
+  /// Guarda/actualiza en SQLite una cuenta validada en Firebase para permitir
+  /// continuidad offline con su hash seguro, y devuelve la copia guardada.
+  ///
+  /// La cuenta local se busca primero por su vínculo con Firebase
+  /// ([UsuarioModel.uidNube]), luego por id y por correo. Si ya existía,
+  /// **conserva su `id` local** (Mis ETS y el seguimiento dependen de él);
+  /// el rol, en cambio, siempre se toma de la nube.
+  ///
+  /// [respuestaSeguridad] se guarda (como hash) al registrar una cuenta, para
+  /// poder recuperarla sin conexión.
+  Future<UsuarioModel> respaldarUsuarioRemoto(
     UsuarioModel usuario,
-    String contrasenaPlana,
-  ) async {
+    String contrasenaPlana, {
+    String? respuestaSeguridad,
+  }) async {
+    final String? respuestaHash = respuestaSeguridad == null
+        ? null
+        : await PasswordHasher.encriptar(
+            respuestaSeguridad.trim().toLowerCase(),
+          );
+    final String uid = usuario.uidNube.isNotEmpty ? usuario.uidNube : usuario.id;
     final UsuarioModel conHash = usuario.copyWith(
+      uidNube: uid,
       contrasenaEncriptada: await PasswordHasher.encriptar(contrasenaPlana),
     );
-    final UsuarioModel? existente = await _store.buscarPorId(usuario.id) ??
+    final UsuarioModel? existente = await _store.buscarPorUidNube(uid) ??
+        await _store.buscarPorId(usuario.id) ??
         await _store.buscarPorIdentificador(usuario.identificadorVisible);
     if (existente == null) {
-      await _store.insertar(conHash);
-    } else {
-      await _store.actualizar(
-        conHash.copyWith(
-          id: existente.id,
-          avatarPath: usuario.avatarPath.isNotEmpty
-              ? usuario.avatarPath
-              : existente.avatarPath,
-          preguntaSeguridad: usuario.preguntaSeguridad.isNotEmpty
-              ? usuario.preguntaSeguridad
-              : existente.preguntaSeguridad,
-          respuestaSeguridadHash: existente.respuestaSeguridadHash,
-        ),
-      );
+      final UsuarioModel nuevo =
+          conHash.copyWith(respuestaSeguridadHash: respuestaHash);
+      await _store.insertar(nuevo);
+      return nuevo;
     }
+    final UsuarioModel actualizado = conHash.copyWith(
+      id: existente.id,
+      nombreUsuario: existente.nombreUsuario,
+      boleta: usuario.boleta.isNotEmpty ? usuario.boleta : existente.boleta,
+      avatarPath: usuario.avatarPath.isNotEmpty
+          ? usuario.avatarPath
+          : existente.avatarPath,
+      preguntaSeguridad: usuario.preguntaSeguridad.isNotEmpty
+          ? usuario.preguntaSeguridad
+          : existente.preguntaSeguridad,
+      respuestaSeguridadHash: respuestaHash ?? existente.respuestaSeguridadHash,
+      creadoEn: existente.creadoEn,
+    );
+    await _store.actualizar(actualizado);
+    return actualizado;
   }
+
+  /// Correo de la cuenta local con ese correo o nombre de usuario; `null` si
+  /// no hay. Firebase solo acepta correos, así que un inicio de sesión con
+  /// nombre de usuario necesita resolverlo primero.
+  Future<String?> correoDeIdentificador(String identificador) async {
+    final UsuarioModel? usuario =
+        await _store.buscarPorIdentificador(identificador);
+    return usuario == null || usuario.correo.isEmpty ? null : usuario.correo;
+  }
+
+  Future<UsuarioModel?> buscarPorId(String id) => _store.buscarPorId(id);
 
   /// Valida correo/usuario y contraseña contra el hash guardado en SQLite.
   Future<UsuarioModel?> validarCredencialesLocales(

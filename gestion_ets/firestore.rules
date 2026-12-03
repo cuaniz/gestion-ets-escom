@@ -1,0 +1,79 @@
+rules_version = '2';
+
+// Reglas de seguridad de Firestore para Gestión de ETS (proyecto gestion-ets).
+//
+// - Cada cuenta tiene su perfil y su ROL en usuarios/{uid}. Nadie puede
+//   darse a sí mismo el rol de administrador: el primer administrador se
+//   asigna desde la consola de Firebase y después los administradores pueden
+//   cambiar el rol de otras cuentas.
+// - El calendario, los avisos y el contenido de la guía son de lectura
+//   pública (también para invitados) y solo los administradores los editan.
+// - El scraper escribe con una cuenta de servicio (Admin SDK), que no pasa
+//   por estas reglas.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    function esAdministrativo() {
+      return autenticado()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && perfil().data.rol in ['administrador', 'capturista'];
+    }
+
+    match /usuarios/{uid} {
+      allow read: if autenticado()
+        && (request.auth.uid == uid || esAdministrativo());
+
+      // Al crear su perfil, la cuenta solo puede ser estudiante y con su
+      // propio correo.
+      allow create: if autenticado()
+        && request.auth.uid == uid
+        && request.resource.data.rol == 'estudiante'
+        && request.resource.data.correo == request.auth.token.email
+        && request.resource.data.keys().hasOnly(
+             ['nombreCompleto', 'correo', 'boleta', 'rol', 'creadoEn']);
+
+      // La propia cuenta puede editar sus datos, pero nunca su rol.
+      // Un administrador puede editar cualquier perfil (incluido el rol).
+      allow update: if (autenticado()
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+               ['nombreCompleto', 'correo', 'boleta', 'actualizadoEn'])
+          && request.resource.data.correo == request.auth.token.email)
+        || esAdministrativo();
+
+      allow delete: if esAdministrativo();
+    }
+
+    // Datos públicos del calendario y contenido de la app.
+    match /periodos/{documento=**} {
+      allow read: if true;
+      allow write: if esAdministrativo();
+    }
+    match /examenes/{documento=**} {
+      allow read: if true;
+      allow write: if esAdministrativo();
+    }
+    match /avisos/{documento=**} {
+      allow read: if true;
+      allow write: if esAdministrativo();
+    }
+    match /contenido/{documento=**} {
+      allow read: if true;
+      allow write: if esAdministrativo();
+    }
+
+    // Bitácora de ejecuciones del scraper: solo la consultan administradores.
+    match /bitacora_scraper/{documento=**} {
+      allow read: if esAdministrativo();
+      allow write: if false;
+    }
+  }
+}

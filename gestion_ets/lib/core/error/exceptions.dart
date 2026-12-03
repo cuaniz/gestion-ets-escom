@@ -10,6 +10,15 @@ class ServerException implements Exception {
   final String message;
 }
 
+/// Ya existe una cuenta en la nube con ese correo. Se muestra como
+/// [ServerException], pero el repositorio la distingue al migrar cuentas
+/// locales.
+class CorreoEnUsoException extends ServerException {
+  const CorreoEnUsoException([
+    super.message = 'Ya existe una cuenta registrada con ese correo',
+  ]);
+}
+
 /// El servidor respondió 404 — recurso no encontrado.
 class NotFoundException implements Exception {
   const NotFoundException([this.message = 'El recurso solicitado no existe']);

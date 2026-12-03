@@ -82,6 +82,16 @@ class AppDatabase {
             'ALTER TABLE ${AppConstants.tableExamenes} ADD COLUMN requiere_correo INTEGER NOT NULL DEFAULT 0',
           );
         }
+        if (versionAnterior < 8) {
+          // Si la tabla se creó en este mismo upgrade (desde < v4) ya trae la
+          // columna; por eso se agrega solo si falta.
+          await _agregarColumnaSiFalta(
+            db,
+            AppConstants.tableUsuarios,
+            'uid_nube',
+            "TEXT NOT NULL DEFAULT ''",
+          );
+        }
       },
       onCreate: (Database db, int version) async {
         await db.execute('''
@@ -150,6 +160,20 @@ class AppDatabase {
     'salon_anterior',
   ];
 
+  static Future<void> _agregarColumnaSiFalta(
+    Database db,
+    String tabla,
+    String columna,
+    String definicion,
+  ) async {
+    final List<Map<String, Object?>> columnas =
+        await db.rawQuery('PRAGMA table_info($tabla)');
+    if (columnas.any((Map<String, Object?> c) => c['name'] == columna)) {
+      return;
+    }
+    await db.execute('ALTER TABLE $tabla ADD COLUMN $columna $definicion');
+  }
+
   /// Tabla local de **usuarios registrados** (autenticación offline-first con
   /// contraseñas y respuestas de seguridad guardadas como hash PBKDF2 con sal).
   static Future<void> _crearTablaUsuarios(Database db) async {
@@ -165,7 +189,8 @@ class AppDatabase {
         contrasena_hash TEXT NOT NULL,
         pregunta_seguridad TEXT NOT NULL DEFAULT '',
         respuesta_seguridad_hash TEXT NOT NULL DEFAULT '',
-        creado_en TEXT NOT NULL
+        creado_en TEXT NOT NULL,
+        uid_nube TEXT NOT NULL DEFAULT ''
       )
     ''');
     await db.execute(

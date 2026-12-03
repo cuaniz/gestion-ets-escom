@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/auth/data/datasources/auth_local_datasource.dart';
 import '../../features/auth/data/datasources/auth_remote_datasource.dart';
+import '../../features/auth/data/datasources/firebase_auth_remote_datasource.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/usecases/actualizar_perfil_usecase.dart';
@@ -56,7 +57,7 @@ Future<void> inicializarDependencias() async {
   sl.registerLazySingleton<UsuariosLocalStore>(
     () => SqliteUsuariosStore(sl<AppDatabase>()),
   );
-  sl.registerLazySingleton<AuthRemoteDataSource>(() => AuthRemoteDataSource(sl()));
+  sl.registerLazySingleton<AuthRemoteDataSource>(FirebaseAuthRemoteDataSource.new);
   sl.registerLazySingleton<AuthLocalDataSource>(
     () => AuthLocalDataSource(
       store: sl<UsuariosLocalStore>(),

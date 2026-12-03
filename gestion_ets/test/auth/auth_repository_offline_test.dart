@@ -1,27 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestion_ets/core/error/exceptions.dart';
 import 'package:gestion_ets/core/error/failures.dart';
-import 'package:gestion_ets/core/network/api_client.dart';
 import 'package:gestion_ets/core/security/jwt_token_service.dart';
 import 'package:gestion_ets/core/security/secure_storage_service.dart';
 import 'package:gestion_ets/features/auth/data/datasources/auth_local_datasource.dart';
 import 'package:gestion_ets/features/auth/data/datasources/auth_remote_datasource.dart';
-import 'package:gestion_ets/features/auth/data/models/usuario_model.dart';
 import 'package:gestion_ets/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:gestion_ets/features/auth/domain/entities/usuario.dart';
 
-/// Remoto que simula "sin backend": lanza siempre `NoConnectionException`,
-/// ejercitando el flujo offline-first completo (SQLite + SHA-256 + JWT local).
-class _RemotoSinConexion extends AuthRemoteDataSource {
-  _RemotoSinConexion() : super(ApiClient());
-
+/// Remoto que simula "sin internet": lanza siempre `NoConnectionException`,
+/// ejercitando el flujo offline-first completo (SQLite + PBKDF2 + JWT local).
+class _RemotoSinConexion implements AuthRemoteDataSource {
   @override
   Future<AuthRemoteResponse> iniciarSesion({
-    required String nombreUsuario,
+    required String correo,
     required String contrasena,
-  }) async {
-    throw const NoConnectionException();
-  }
+  }) async =>
+      throw const NoConnectionException();
 
   @override
   Future<AuthRemoteResponse> registrarUsuario({
@@ -29,30 +24,30 @@ class _RemotoSinConexion extends AuthRemoteDataSource {
     required String correo,
     required String contrasena,
     String boleta = '',
-    RolUsuario rol = RolUsuario.estudiante,
-    required String preguntaSeguridad,
-    required String respuestaSeguridad,
-  }) async {
-    throw const NoConnectionException();
-  }
+  }) async =>
+      throw const NoConnectionException();
 
   @override
-  Future<void> recuperarContrasena({
-    required String correo,
-    required String respuestaSeguridad,
-    required String nuevaContrasena,
-  }) async {
-    throw const NoConnectionException();
-  }
+  Future<void> enviarCorreoRecuperacion(String correo) async =>
+      throw const NoConnectionException();
 
   @override
-  Future<UsuarioModel> actualizarPerfil({
+  Future<bool> actualizarPerfil({
     required String nombreCompleto,
     required String correo,
     String boleta = '',
-  }) async {
-    throw const NoConnectionException();
-  }
+  }) async =>
+      throw const NoConnectionException();
+
+  @override
+  Future<void> cambiarContrasena({
+    required String contrasenaActual,
+    required String nuevaContrasena,
+  }) async =>
+      throw const NoConnectionException();
+
+  @override
+  Future<void> cerrarSesion() async => throw const NoConnectionException();
 }
 
 void main() {
@@ -72,49 +67,6 @@ void main() {
       jwtService: jwtService,
     );
     repo = AuthRepositoryImpl(remoto: _RemotoSinConexion(), local: local);
-  });
-
-  test('puede prepararse un administrador después de registrar un estudiante',
-      () async {
-    final Usuario estudiante = await repo.registrarUsuario(
-      nombreCompleto: 'Ana Estudiante',
-      correo: 'ana@example.test',
-      contrasena: 'Estudiante1!',
-      preguntaSeguridad: '¿Primera mascota?',
-      respuestaSeguridad: 'Toby',
-    );
-    await repo.cerrarSesion();
-    expect(estudiante.rol, RolUsuario.estudiante);
-    expect(await store.tieneCuentaAdministrativa(), isFalse);
-
-    final Usuario administrador = await local.registrarUsuarioLocal(
-      nombreCompleto: 'Administrador de prueba',
-      correo: 'gestion@example.test',
-      contrasenaPlana: 'PruebaAdmin1!',
-      preguntaSeguridad: '¿Primera mascota?',
-      respuestaSeguridad: 'Coco',
-      prepararDemo: true,
-    );
-    expect(await repo.obtenerSesionActual(), isNull);
-    expect(await store.tieneCuentaAdministrativa(), isTrue);
-
-    final Usuario sesion = await repo.iniciarSesion(
-      nombreUsuario: administrador.correo,
-      contrasena: 'PruebaAdmin1!',
-    );
-    expect(sesion.rol, RolUsuario.administrador);
-    expect((await repo.obtenerSesionActual())?.id, administrador.id);
-    await expectLater(
-      local.registrarUsuarioLocal(
-        nombreCompleto: 'Segundo administrador',
-        correo: 'segundo@example.test',
-        contrasenaPlana: 'PruebaAdmin2!',
-        preguntaSeguridad: '¿Primera mascota?',
-        respuestaSeguridad: 'Coco',
-        prepararDemo: true,
-      ),
-      throwsA(isA<CacheException>()),
-    );
   });
 
   test('registro offline crea cuenta con hash, emite JWT y mantiene sesión',
@@ -145,7 +97,8 @@ void main() {
     expect(sesion!.id, creado.id);
   });
 
-  test('login offline valida contraseña y rechaza credenciales erróneas', () async {
+  test('login offline valida contraseña y rechaza credenciales erróneas',
+      () async {
     await repo.registrarUsuario(
       nombreCompleto: 'Carlos Pérez',
       correo: 'carlos@alumno.ipn.mx',
@@ -173,7 +126,9 @@ void main() {
     expect(await jwtService.obtenerTokenValido(), isNotNull);
   });
 
-  test('recuperación de contraseña verifica respuesta de seguridad y actualiza hash', () async {
+  test(
+      'recuperación de contraseña verifica respuesta de seguridad y actualiza hash',
+      () async {
     await repo.registrarUsuario(
       nombreCompleto: 'Lucía Gómez',
       correo: 'lucia@alumno.ipn.mx',
@@ -217,7 +172,8 @@ void main() {
     expect(loginNuevo.correo, 'lucia@alumno.ipn.mx');
   });
 
-  test('actualización de perfil y avatar persisten en cuenta y sesión', () async {
+  test('actualización de perfil y avatar persisten en cuenta y sesión',
+      () async {
     await repo.registrarUsuario(
       nombreCompleto: 'Sofía Ruiz',
       correo: 'sofia@alumno.ipn.mx',
@@ -242,7 +198,8 @@ void main() {
     expect(restaurado?.avatarPath, editado.avatarPath);
   });
 
-  test('si el JWT fue revocado o expiró, obtenerSesionActual devuelve null', () async {
+  test('si el JWT fue revocado o expiró, obtenerSesionActual devuelve null',
+      () async {
     await repo.registrarUsuario(
       nombreCompleto: 'Diego Lara',
       correo: 'diego@alumno.ipn.mx',
@@ -297,9 +254,23 @@ void main() {
     );
     expect(await repo.existenUsuariosLocales(), isFalse);
   });
+
+  test('sin internet, enviar el correo de recuperación sugiere la pregunta',
+      () async {
+    await expectLater(
+      repo.enviarCorreoRecuperacion('ana@example.test'),
+      throwsA(
+        isA<SinConexionFailure>().having(
+          (SinConexionFailure f) => f.message,
+          'mensaje',
+          contains('pregunta de seguridad'),
+        ),
+      ),
+    );
+  });
 }
 
-/// Remoto que responde, pero rechaza el registro (p. ej. 409 correo en uso).
+/// Remoto que responde, pero rechaza el registro (correo ya en uso).
 class _RemotoQueRechaza extends _RemotoSinConexion {
   @override
   Future<AuthRemoteResponse> registrarUsuario({
@@ -307,10 +278,6 @@ class _RemotoQueRechaza extends _RemotoSinConexion {
     required String correo,
     required String contrasena,
     String boleta = '',
-    RolUsuario rol = RolUsuario.estudiante,
-    required String preguntaSeguridad,
-    required String respuestaSeguridad,
-  }) async {
-    throw const ServerException('Ya existe una cuenta con ese correo');
-  }
+  }) async =>
+      throw const CorreoEnUsoException();
 }

@@ -21,10 +21,7 @@ abstract final class RutasApp {
 }
 
 abstract final class AppRouter {
-  static Route<void> generarRuta(
-    RouteSettings configuracion, {
-    bool prepararDemo = false,
-  }) {
+  static Route<void> generarRuta(RouteSettings configuracion) {
     return MaterialPageRoute<void>(
       settings: configuracion,
       builder: (_) => switch (configuracion.name) {
@@ -32,16 +29,14 @@ abstract final class AppRouter {
         RutasApp.registro => const RegisterScreen(),
         RutasApp.recuperar => const RecoverPasswordScreen(),
         RutasApp.perfil => const PerfilScreen(),
-        _ => _EntradaApp(prepararDemo: prepararDemo),
+        _ => const _EntradaApp(),
       },
     );
   }
 }
 
 class _EntradaApp extends ConsumerStatefulWidget {
-  const _EntradaApp({required this.prepararDemo});
-
-  final bool prepararDemo;
+  const _EntradaApp();
 
   @override
   ConsumerState<_EntradaApp> createState() => _EntradaAppState();
@@ -77,9 +72,6 @@ class _EntradaAppState extends ConsumerState<_EntradaApp> {
       return const Scaffold(body: LoadingView(mensaje: 'Verificando sesión…'));
     }
 
-    final bool puedePrepararDemo = widget.prepararDemo &&
-        (ref.watch(existeAdministradorDemoProvider).valueOrNull == false);
-
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -113,16 +105,6 @@ class _EntradaAppState extends ConsumerState<_EntradaApp> {
                     onPressed: () => setState(() => _invitado = true),
                     child: const Text('Continuar como invitado'),
                   ),
-                  if (puedePrepararDemo)
-                    TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              const RegisterScreen(prepararDemo: true),
-                        ),
-                      ),
-                      child: const Text('Preparar administrador de demo'),
-                    ),
                 ],
               ),
             ),

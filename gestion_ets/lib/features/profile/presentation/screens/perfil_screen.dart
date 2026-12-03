@@ -486,17 +486,31 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
     try {
       final String nombre = _nombreCtrl.text.trim();
       final String boleta = _boletaCtrl.text.trim();
-      await ref.read(sesionAuthProvider.notifier).actualizarPerfil(
-            nombreCompleto: nombre,
-            correo: _correoCtrl.text.trim(),
-            boleta: boleta,
-            avatarPath: avatarPath,
-          );
+      final String correo = _correoCtrl.text.trim();
+      final Usuario guardado =
+          await ref.read(sesionAuthProvider.notifier).actualizarPerfil(
+                nombreCompleto: nombre,
+                correo: correo,
+                boleta: boleta,
+                avatarPath: avatarPath,
+              );
+      // En una cuenta de la nube, el correo nuevo se aplica hasta que se
+      // confirma el enlace que envía Firebase.
+      final bool correoPendiente =
+          guardado.correo.toLowerCase() != correo.toLowerCase();
       if (mounted) {
         ScaffoldMessenger.of(context)
           ..clearSnackBars()
           ..showSnackBar(
-            const SnackBar(content: Text('Datos del perfil guardados')),
+            SnackBar(
+              content: Text(
+                correoPendiente
+                    ? 'Datos guardados. Te enviamos un enlace a $correo: tu '
+                        'correo cambiará cuando lo confirmes y vuelvas a '
+                        'iniciar sesión.'
+                    : 'Datos del perfil guardados',
+              ),
+            ),
           );
       }
     } on Failure catch (f) {

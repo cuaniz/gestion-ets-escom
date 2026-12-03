@@ -12,9 +12,7 @@ import 'features/ets_process/presentation/providers/ets_proceso_provider.dart';
 import 'features/notifications/domain/notificacion_service.dart';
 import 'routing/app_router.dart';
 
-Future<void> main() => iniciarAplicacion();
-
-Future<void> iniciarAplicacion({bool prepararDemo = false}) async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GlobalErrorHandler.instalar();
 
@@ -38,16 +36,14 @@ Future<void> iniciarAplicacion({bool prepararDemo = false}) async {
     debugPrint('Aviso al inicializar notificaciones: $error');
   }
 
-  runApp(ProviderScope(child: GestionEtsApp(prepararDemo: prepararDemo)));
+  runApp(const ProviderScope(child: GestionEtsApp()));
 }
 
 /// Raíz de la aplicación: ensambla el tema **Material Design 3** (respetando
 /// la preferencia de tema del usuario), la inyección de dependencias y el
 /// enrutador con nombre.
 class GestionEtsApp extends ConsumerWidget {
-  const GestionEtsApp({super.key, this.prepararDemo = false});
-
-  final bool prepararDemo;
+  const GestionEtsApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,8 +56,7 @@ class GestionEtsApp extends ConsumerWidget {
       darkTheme: AppTheme.oscuro,
       themeMode: modoTema,
       initialRoute: RutasApp.inicio,
-      onGenerateRoute: (configuracion) =>
-          AppRouter.generarRuta(configuracion, prepararDemo: prepararDemo),
+      onGenerateRoute: AppRouter.generarRuta,
       locale: const Locale('es', 'MX'),
       supportedLocales: const <Locale>[Locale('es', 'MX'), Locale('en', 'US')],
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[

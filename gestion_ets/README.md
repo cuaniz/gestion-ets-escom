@@ -2,28 +2,48 @@
 
 App Android para consultar y administrar la oferta de ETS de la ESCOM.
 
-## Demostración del inicio de sesión
+## Cuentas y roles (Firebase)
 
-Ejecuta estos pasos desde esta carpeta y en el teléfono o emulador que usarás para exponer.
+Las cuentas viven en **Firebase Authentication** (proyecto `gestion-ets`) y su
+rol en **Firestore**, en el documento `usuarios/{uid}`. Toda cuenta nueva es de
+estudiante: desde la app nadie puede darse el rol de administrador.
 
-1. Ejecuta `flutter run -t lib/main_demo.dart`. En la pantalla de entrada,
-   elige **Preparar administrador de demo** y registra un correo, una contraseña
-   y una respuesta de recuperación para la demostración. Si ya había una sesión
-   activa, ciérrala antes de preparar el administrador.
-2. Cierra esa ejecución y arranca la aplicación normal con `flutter run` en el
-   mismo dispositivo. Conserva los datos de la app entre ambas ejecuciones.
-3. Entra con tu cuenta administrativa, edita un ETS y cierra sesión.
-4. Usa **Crear cuenta** para registrar un estudiante o inicia sesión si ya lo
-   registraste. Busca el ETS que editaste y agrégalo a **Mis ETS**.
+### Hacer administrador a una cuenta
+1. Crea la cuenta desde la app (**Crear cuenta**) e inicia sesión una vez con
+   internet, para que se cree su documento en Firestore.
+2. En la [consola de Firebase](https://console.firebase.google.com/project/gestion-ets/firestore),
+   entra a **Firestore Database** → colección `usuarios` → el documento de esa
+   cuenta (su ID es el UID que aparece en **Authentication**).
+3. Cambia el campo `rol` de `estudiante` a `administrador` y guarda.
+4. En la app, cierra sesión y vuelve a entrar: ya abre el panel administrativo.
 
-La preparación funciona con cuentas estudiantiles ya registradas y solo se
-ofrece si en ese dispositivo no hay una cuenta administrativa. Las credenciales
-de la demo se eligen en el teléfono y se guardan de forma local. La pantalla de
-preparación solo se incluye en el arranque de demo.
+Después, un administrador puede cambiar el rol de otras cuentas.
+
+### Sin internet
+Al iniciar sesión con internet se guarda una copia de la cuenta en el teléfono
+(hash PBKDF2), así que después se puede entrar sin conexión. Las cuentas que
+antes solo existían en el teléfono se suben a Firebase la primera vez que
+inician sesión con internet, sin perder su agenda.
+
+Para recuperar la contraseña, con internet Firebase envía un enlace al correo;
+sin internet se usa la pregunta de seguridad (cambia la contraseña solo en ese
+teléfono).
 
 Cada cuenta tiene su propia agenda y seguimiento locales. En instalaciones
 anteriores estos datos se guardaban juntos, sin identificar a su propietario.
 Se conservan esos registros y no se asignan automáticamente a una cuenta.
+
+### Reglas de seguridad
+Están en `firestore.rules`. Para probarlas con el emulador (requiere Java) y
+publicarlas:
+
+```powershell
+cd firestore_tests; npm install; npm test
+```
+
+```powershell
+firebase deploy --only firestore:rules
+```
 
 ## Cómo ejecutarla
 

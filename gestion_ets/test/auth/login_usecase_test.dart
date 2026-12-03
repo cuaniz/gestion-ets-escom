@@ -53,6 +53,9 @@ class _AuthRepoFake implements AuthRepository {
   }
 
   @override
+  Future<void> enviarCorreoRecuperacion(String correo) async {}
+
+  @override
   Future<String> obtenerPreguntaSeguridad(String correo) async =>
       '¿Cuál es tu primera mascota?';
 

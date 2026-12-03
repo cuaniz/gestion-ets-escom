@@ -20,7 +20,12 @@ abstract interface class AuthRepository {
     required String respuestaSeguridad,
   });
 
+  /// Envía el correo para restablecer la contraseña de una cuenta en la
+  /// nube (requiere internet).
+  Future<void> enviarCorreoRecuperacion(String correo);
+
   /// Consulta la pregunta de seguridad asociada a un correo registrado.
+  /// Es la recuperación **sin conexión**, válida solo en este teléfono.
   Future<String> obtenerPreguntaSeguridad(String correo);
 
   /// Restablece la contraseña tras verificar la respuesta de seguridad.

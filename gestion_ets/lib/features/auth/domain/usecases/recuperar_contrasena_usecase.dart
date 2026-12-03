@@ -9,6 +9,15 @@ class RecuperarContrasenaUseCase {
 
   final AuthRepository _repositorio;
 
+  /// Recuperación **con internet**: Firebase envía un enlace al correo.
+  Future<void> enviarCorreo(String correo) async {
+    final String limpio = correo.trim().toLowerCase();
+    if (!ValidadoresAuth.esCorreoValido(limpio)) {
+      throw const ValidacionFailure('Ingresa un correo electrónico válido');
+    }
+    return _repositorio.enviarCorreoRecuperacion(limpio);
+  }
+
   Future<String> consultarPregunta(String correo) async {
     final String limpio = correo.trim().toLowerCase();
     if (!ValidadoresAuth.esCorreoValido(limpio)) {

@@ -12,9 +12,7 @@ import '../providers/auth_provider.dart';
 /// medidor de fortaleza de contraseña y pregunta de
 /// seguridad para recuperación de contraseña olvidada.
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key, this.prepararDemo = false});
-
-  final bool prepararDemo;
+  const RegisterScreen({super.key});
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -29,7 +27,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final TextEditingController _confirmarPassCtrl = TextEditingController();
   final TextEditingController _respuestaCtrl = TextEditingController();
 
-  bool _guardandoDemo = false;
   String _preguntaSeguridad = AppConstants.preguntasSeguridad.first;
   bool _ocultarPass = true;
   bool _ocultarConfirmar = true;
@@ -47,15 +44,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool cargando =
-        _guardandoDemo || ref.watch(sesionAuthProvider).isLoading;
+    final bool cargando = ref.watch(sesionAuthProvider).isLoading;
     final ColorScheme esquema = Theme.of(context).colorScheme;
     final int fortaleza = ValidadoresAuth.fortalezaContrasena(_passCtrl.text);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-            widget.prepararDemo ? 'Administrador de demo' : 'Crear cuenta'),
+        title: const Text('Crear cuenta'),
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -72,9 +67,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       Text(
-                        widget.prepararDemo
-                            ? 'Cuenta administrativa local'
-                            : 'Cuenta de estudiante',
+                        'Cuenta de estudiante',
                         style:
                             Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
@@ -82,9 +75,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        widget.prepararDemo
-                            ? 'Elige las credenciales que usarás en la demostración.'
-                            : 'Regístrate para guardar tu agenda y el seguimiento de tus ETS.',
+                        'Regístrate para guardar tu agenda y el seguimiento de tus ETS.',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: esquema.onSurfaceVariant,
                             ),
@@ -121,23 +112,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 : 'Ingresa un correo electrónico válido',
                       ),
                       const SizedBox(height: 14),
-                      if (!widget.prepararDemo)
-                        TextFormField(
-                          controller: _boletaCtrl,
-                          enabled: !cargando,
-                          keyboardType: TextInputType.number,
-                          maxLength: 10,
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Número de boleta IPN (opcional)',
-                            hintText: '10 dígitos, ej. 2023630123',
-                            prefixIcon: Icon(Icons.badge_outlined),
-                          ),
-                          validator: (String? v) =>
-                              CalculadoraEts.esBoletaValida(v ?? '')
-                                  ? null
-                                  : 'La boleta IPN debe tener 10 dígitos',
+                      TextFormField(
+                        controller: _boletaCtrl,
+                        enabled: !cargando,
+                        keyboardType: TextInputType.number,
+                        maxLength: 10,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Número de boleta IPN (opcional)',
+                          hintText: '10 dígitos, ej. 2023630123',
+                          prefixIcon: Icon(Icons.badge_outlined),
                         ),
+                        validator: (String? v) =>
+                            CalculadoraEts.esBoletaValida(v ?? '')
+                                ? null
+                                : 'La boleta IPN debe tener 10 dígitos',
+                      ),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _passCtrl,
@@ -228,7 +218,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         onFieldSubmitted: (_) => _registrar(),
                         decoration: const InputDecoration(
                           labelText: 'Respuesta de seguridad',
-                          hintText: 'Se guarda como hash (no distingue mayúsculas)',
+                          hintText:
+                              'Se guarda como hash (no distingue mayúsculas)',
                           prefixIcon: Icon(Icons.key_outlined),
                         ),
                         validator: (String? v) =>
@@ -243,7 +234,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.person_add_rounded),
                         label: Text(
@@ -297,8 +289,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _registrar() async {
-    if (_guardandoDemo ||
-        ref.read(sesionAuthProvider).isLoading ||
+    if (ref.read(sesionAuthProvider).isLoading ||
         !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
@@ -308,32 +299,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final String correo = _correoCtrl.text.trim();
     final String contrasena = _passCtrl.text;
     final String respuesta = _respuestaCtrl.text.trim();
-
-    if (widget.prepararDemo) {
-      setState(() => _guardandoDemo = true);
-      try {
-        await sesion.prepararAdministradorDemo(
-          nombreCompleto: nombre,
-          correo: correo,
-          contrasena: contrasena,
-          preguntaSeguridad: _preguntaSeguridad,
-          respuestaSeguridad: respuesta,
-        );
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content:
-                    Text('Administrador creado. Ya puedes iniciar sesión.')),
-          );
-          Navigator.of(context).pop();
-        }
-      } on Failure catch (error) {
-        if (mounted) mostrarErrorEnSnackbar(context, error);
-      } finally {
-        if (mounted) setState(() => _guardandoDemo = false);
-      }
-      return;
-    }
 
     await sesion.registrarUsuario(
       nombreCompleto: nombre,
