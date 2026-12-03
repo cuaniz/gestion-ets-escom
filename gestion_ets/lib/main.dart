@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'core/di/injection_container.dart';
 import 'core/error/global_error_handler.dart';
 import 'core/theme/app_theme.dart';
+import 'firebase_options.dart';
 import 'features/ets_process/presentation/providers/ets_proceso_provider.dart';
 import 'features/notifications/domain/notificacion_service.dart';
 import 'routing/app_router.dart';
@@ -17,6 +19,17 @@ Future<void> iniciarAplicacion({bool prepararDemo = false}) async {
   GlobalErrorHandler.instalar();
 
   await initializeDateFormatting('es_MX');
+
+  // Firebase es opcional para arrancar: la app es offline-first y sigue
+  // funcionando con SQLite si Firebase no se puede inicializar.
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } on Exception catch (error) {
+    debugPrint('Aviso al inicializar Firebase: $error');
+  }
+
   await inicializarDependencias();
 
   try {

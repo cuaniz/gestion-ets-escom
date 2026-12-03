@@ -57,6 +57,10 @@ dependencies:
   # Hash de contraseñas (PBKDF2-HMAC-SHA256) y firma HMAC del JWT local
   crypto: ^3.0.6
 
+  # Backend en la nube (proyecto `gestion-ets`). La configuración la genera
+  # `flutterfire configure` en lib/firebase_options.dart.
+  firebase_core: ^5.2.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "507770969366",
+    "project_id": "gestion-ets",
+    "storage_bucket": "gestion-ets.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:507770969366:android:d298fe88d75ea317bdc437",
+        "android_client_info": {
+          "package_name": "com.example.gestion_ets"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBWyTh7ZfcrElP-1bg4uSzC4SC5hwgYk2Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
