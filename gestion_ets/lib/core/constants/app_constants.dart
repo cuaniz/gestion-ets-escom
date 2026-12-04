@@ -35,7 +35,8 @@ class AppConstants {
   // v7: agrega `plan`, `periodo`, `coordinador_correo`, `salon_anterior`,
   //     `requiere_proyecto` y `requiere_correo` (calendario oficial).
   // v8: agrega `uid_nube` a `usuarios` (vínculo con Firebase Authentication).
-  static const int databaseVersion = 8;
+  // v9: agrega `cambios` a `examenes` (historial de cambios oficiales, F2.1).
+  static const int databaseVersion = 9;
 
   static const String tableExamenes = 'examenes';
   static const String tableCarreras = 'carreras';

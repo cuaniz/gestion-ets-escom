@@ -19,6 +19,7 @@ import '../../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
 import '../../../export/domain/calendario_telefono_service.dart';
 import '../../../export/domain/ics_export_service.dart';
+import '../widgets/tarjeta_historial_cambios.dart';
 import '../../../favorites/presentation/providers/favoritos_provider.dart';
 import '../../../notifications/presentation/providers/notificacion_provider.dart';
 import '../../domain/entities/examen.dart';
@@ -128,6 +129,10 @@ class _Contenido extends ConsumerWidget {
           horarioCompleto: horarioCompleto,
           pasoSeguimiento: esEnCalendario ? seguimiento.paso : null,
         ),
+        if (examen.cambios.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 16),
+          TarjetaHistorialCambios(cambios: examen.cambios),
+        ],
         const SizedBox(height: 16),
         SeccionMaterialProfesor(examen: examen),
         const SizedBox(height: 16),

@@ -47,7 +47,7 @@ Qué guarda (`lib/src/sincronizador.dart`):
 | Colección | Documento | Contenido |
 |---|---|---|
 | `periodos` | `2026-2-especial` | título, periodo, tipo, `vigente`, `primerExamen`, `ultimoExamen`, `totalMaterias`, `ultimaRevision`, `ultimoCambio` |
-| `examenes` | `2026-2-especial__sistemas-operativos-isc-2020` | los campos de `EntradaEts.aJson()` + `periodoId`, `periodo`, `enPagina`, `vistaPorPrimeraVez`, `actualizadoEn` |
+| `examenes` | `2026-2-especial__sistemas-operativos-isc-2020` | los campos de `EntradaEts.aJson()` + `periodoId`, `periodo`, `enPagina`, `vistaPorPrimeraVez`, `actualizadoEn` y `cambios` (historial: `{fecha, campo, antes, despues}` cuando cambian fecha, horario, salón o nota; los últimos 20) |
 | `bitacora_scraper` | `2026-12-03T18-17-02` (fecha UTC) | resultado (`conCambios`, `sinCambios` o `error`), materias leídas, nuevas, modificadas, retiradas (con detalle), advertencias, error y duración |
 
 Cuidados con los datos:

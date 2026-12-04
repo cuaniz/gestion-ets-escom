@@ -11,6 +11,8 @@
 ///   `periodoId`, `periodo`, `enPagina`, `vistaPorPrimeraVez` y
 ///   `actualizadoEn`. Las correcciones del administrador irán en otros campos
 ///   (p. ej. `correcciones`) que el scraper nunca sobrescribe.
+/// - `cambios` (en el mismo examen): historial de cambios de fecha, horario,
+///   salón y nota, `{fecha, campo, antes, despues}`, los últimos 20 (F2.1).
 /// - `bitacora_scraper/{fecha}`: un registro por cada descarga.
 ///
 /// ## Reglas de seguridad de los datos
@@ -40,6 +42,52 @@ const double fraccionMinimaDeMaterias = 0.5;
 
 /// Máximo de elementos que se guardan en las listas de la bitácora.
 const int maximoDetallesEnBitacora = 50;
+
+/// Campos que se guardan en el **historial de cambios** de cada examen
+/// (F2.1), con el nombre que se muestra en la app.
+const Map<String, String> camposConHistorial = <String, String>{
+  'fecha': 'Fecha',
+  'horarioTexto': 'Horario',
+  'salon': 'Salón',
+  'nota': 'Nota',
+};
+
+/// Máximo de cambios que se guardan por examen (los más recientes).
+const int maximoCambiosPorExamen = 20;
+
+/// Agrega al historial de un examen los [campos] que cambiaron entre
+/// [anterior] y [nuevo]. Cada cambio es `{fecha, campo, antes, despues}`.
+/// Devuelve `null` si ninguno de esos campos lleva historial.
+List<Map<String, Object?>>? historialConCambios({
+  required Map<String, Object?> anterior,
+  required Map<String, Object?> nuevo,
+  required Iterable<String> campos,
+  required DateTime ahora,
+}) {
+  final List<Map<String, Object?>> nuevos = <Map<String, Object?>>[
+    for (final String campo in campos)
+      if (camposConHistorial.containsKey(campo))
+        <String, Object?>{
+          'fecha': ahora,
+          'campo': campo,
+          'antes': anterior[campo]?.toString() ?? '',
+          'despues': nuevo[campo]?.toString() ?? '',
+        },
+  ];
+  if (nuevos.isEmpty) {
+    return null;
+  }
+  final Object? previos = anterior['cambios'];
+  final List<Map<String, Object?>> todos = <Map<String, Object?>>[
+    if (previos is List)
+      for (final Object? c in previos)
+        if (c is Map) c.cast<String, Object?>(),
+    ...nuevos,
+  ];
+  return todos.length <= maximoCambiosPorExamen
+      ? todos
+      : todos.sublist(todos.length - maximoCambiosPorExamen);
+}
 
 /// Campos que escribe el scraper en cada examen (además de los de
 /// `EntradaEts.aJson()`).
@@ -273,10 +321,20 @@ class Sincronizador {
       ];
       if (cambios.isNotEmpty) {
         resumen.modificadas.add('$nombre: ${cambios.join(', ')}');
+        final List<Map<String, Object?>>? historial = historialConCambios(
+          anterior: anterior,
+          nuevo: oficial,
+          campos: cambios,
+          ahora: ahora,
+        );
         escrituras.add(Escritura(
           coleccion: coleccionExamenes,
           id: id,
-          datos: <String, Object?>{...oficial, 'actualizadoEn': ahora},
+          datos: <String, Object?>{
+            ...oficial,
+            'actualizadoEn': ahora,
+            if (historial != null) 'cambios': historial,
+          },
           soloEstosCampos: true,
         ));
       }

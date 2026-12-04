@@ -27,6 +27,7 @@ class ExamenModel extends Examen {
     super.salonAnterior = '',
     super.requiereProyecto,
     super.requiereCorreo = false,
+    super.cambios = const <CambioExamen>[],
   });
 
   /// Construye el modelo a partir del JSON devuelto por el backend.
@@ -56,6 +57,7 @@ class ExamenModel extends Examen {
       salonAnterior: json['salonAnterior'] as String? ?? '',
       requiereProyecto: json['requiereProyecto'] as bool?,
       requiereCorreo: json['requiereCorreo'] as bool? ?? false,
+      cambios: CambioExamen.listaDesde(json['cambios']),
     );
   }
 
@@ -84,6 +86,7 @@ class ExamenModel extends Examen {
       'salonAnterior': salonAnterior,
       'requiereProyecto': requiereProyecto,
       'requiereCorreo': requiereCorreo,
+      'cambios': cambios.map((CambioExamen c) => c.toJson()).toList(),
     };
   }
 
@@ -114,6 +117,7 @@ class ExamenModel extends Examen {
       'requiere_proyecto':
           requiereProyecto == null ? null : (requiereProyecto! ? 1 : 0),
       'requiere_correo': requiereCorreo ? 1 : 0,
+      'cambios': CambioExamen.listaAJson(cambios),
     };
   }
 
@@ -147,6 +151,7 @@ class ExamenModel extends Examen {
         _ => null,
       },
       requiereCorreo: fila['requiere_correo'] == 1,
+      cambios: CambioExamen.listaDesdeJson(fila['cambios'] as String?),
     );
   }
 
@@ -174,6 +179,7 @@ class ExamenModel extends Examen {
       salonAnterior: examen.salonAnterior,
       requiereProyecto: examen.requiereProyecto,
       requiereCorreo: examen.requiereCorreo,
+      cambios: examen.cambios,
     );
   }
 }

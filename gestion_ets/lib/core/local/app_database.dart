@@ -92,6 +92,15 @@ class AppDatabase {
             "TEXT NOT NULL DEFAULT ''",
           );
         }
+        if (versionAnterior < 9) {
+          // Historial de cambios del calendario oficial (F2.1), en JSON.
+          await _agregarColumnaSiFalta(
+            db,
+            AppConstants.tableExamenes,
+            'cambios',
+            "TEXT NOT NULL DEFAULT ''",
+          );
+        }
       },
       onCreate: (Database db, int version) async {
         await db.execute('''
@@ -135,7 +144,8 @@ class AppDatabase {
             coordinador_correo TEXT NOT NULL DEFAULT '',
             salon_anterior TEXT NOT NULL DEFAULT '',
             requiere_proyecto INTEGER,
-            requiere_correo INTEGER NOT NULL DEFAULT 0
+            requiere_correo INTEGER NOT NULL DEFAULT 0,
+            cambios TEXT NOT NULL DEFAULT ''
           )
         ''');
 

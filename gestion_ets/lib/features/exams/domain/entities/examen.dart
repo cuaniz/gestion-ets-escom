@@ -1,3 +1,7 @@
+import 'cambio_examen.dart';
+
+export 'cambio_examen.dart';
+
 /// Turno en el que se aplica un examen.
 enum Turno {
   matutino('Matutino'),
@@ -65,6 +69,7 @@ class Examen {
     this.salonAnterior = '',
     this.requiereProyecto,
     this.requiereCorreo = false,
+    this.cambios = const <CambioExamen>[],
   });
 
   final String id;
@@ -126,6 +131,10 @@ class Examen {
   /// proyecto).
   final bool requiereCorreo;
 
+  /// Historial de cambios del calendario oficial (fecha, horario, salón o
+  /// nota), del más viejo al más reciente. Vacío si nunca cambió.
+  final List<CambioExamen> cambios;
+
   /// El calendario oficial no publica el semestre: se deduce de los planes
   /// de estudio y vale 0 cuando la materia no aparece (p. ej. optativas).
   bool get tieneSemestre => semestre > 0;
@@ -162,6 +171,7 @@ class Examen {
     String? salonAnterior,
     bool? requiereProyecto,
     bool? requiereCorreo,
+    List<CambioExamen>? cambios,
   }) {
     return Examen(
       id: id ?? this.id,
@@ -186,6 +196,7 @@ class Examen {
       salonAnterior: salonAnterior ?? this.salonAnterior,
       requiereProyecto: requiereProyecto ?? this.requiereProyecto,
       requiereCorreo: requiereCorreo ?? this.requiereCorreo,
+      cambios: cambios ?? this.cambios,
     );
   }
 

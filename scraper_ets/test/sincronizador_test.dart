@@ -163,6 +163,79 @@ void main() {
     expect(bitacora().values.last['modificadas'], 1);
   });
 
+  test('un cambio de salón queda en el historial de cambios del examen',
+      () async {
+    await sincronizador().ejecutar();
+    const String id = '2026-2-especial__sistemas-operativos-isc-2020';
+    expect(examenes()[id]!.containsKey('cambios'), isFalse);
+
+    html = pagina(reemplazos: <String, String>{'2105/LS2': '1105'});
+    final DateTime primerCambio = ahora.add(const Duration(hours: 3));
+    ahora = primerCambio;
+    await sincronizador().ejecutar();
+
+    // En la muestra la nota también menciona el salón: cambian los dos.
+    final List<Object?> cambios = examenes()[id]!['cambios']! as List<Object?>;
+    expect(cambios.map((Object? c) => (c! as Map<String, Object?>)['campo']),
+        <String>['salon', 'nota']);
+    expect(cambios.first, <String, Object?>{
+      'fecha': primerCambio,
+      'campo': 'salon',
+      'antes': '2105/LS2',
+      'despues': '1105',
+    });
+
+    // Los cambios siguientes se agregan al final sin perder los anteriores.
+    html = pagina(reemplazos: <String, String>{'2105/LS2': '1106'});
+    ahora = ahora.add(const Duration(hours: 3));
+    await sincronizador().ejecutar();
+    final List<Object?> despues = examenes()[id]!['cambios']! as List<Object?>;
+    expect(despues, hasLength(4));
+    expect((despues[2]! as Map<String, Object?>)['despues'], '1106');
+  });
+
+  group('historialConCambios', () {
+    final DateTime t = DateTime.utc(2026, 8, 2);
+
+    test('solo registra fecha, horario, salón y nota', () {
+      expect(
+        historialConCambios(
+          anterior: <String, Object?>{'coordinador': 'A'},
+          nuevo: <String, Object?>{'coordinador': 'B'},
+          campos: <String>['coordinador'],
+          ahora: t,
+        ),
+        isNull,
+      );
+      final List<Map<String, Object?>> h = historialConCambios(
+        anterior: <String, Object?>{'nota': 'vieja', 'fecha': null},
+        nuevo: <String, Object?>{'nota': 'nueva', 'fecha': '2026-09-01'},
+        campos: <String>['nota', 'fecha', 'coordinador'],
+        ahora: t,
+      )!;
+      expect(h.map((Map<String, Object?> c) => c['campo']), <String>['nota', 'fecha']);
+      expect(h.last['antes'], '');
+    });
+
+    test('guarda como máximo los últimos 20', () {
+      final List<Map<String, Object?>> h = historialConCambios(
+        anterior: <String, Object?>{
+          'salon': 'A',
+          'cambios': <Object?>[
+            for (int i = 0; i < maximoCambiosPorExamen; i++)
+              <String, Object?>{'campo': 'salon', 'antes': '$i', 'despues': '${i + 1}'},
+          ],
+        },
+        nuevo: <String, Object?>{'salon': 'B'},
+        campos: <String>['salon'],
+        ahora: t,
+      )!;
+      expect(h, hasLength(maximoCambiosPorExamen));
+      expect(h.first['antes'], '1');
+      expect(h.last['despues'], 'B');
+    });
+  });
+
   test('una materia que desaparece se marca, no se borra', () async {
     await sincronizador().ejecutar();
     html = pagina(materias: 8);

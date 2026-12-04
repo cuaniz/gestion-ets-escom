@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/dependencias_providers.dart';
 import '../../../../core/error/failures.dart';
+import '../../../agenda/presentation/providers/cambios_mis_ets_provider.dart';
 import '../../domain/entities/examen.dart';
 import '../../domain/repositories/examen_repository.dart';
 
@@ -60,7 +61,8 @@ class FiltrosBusqueda extends AutoDisposeNotifier<FiltrosExamen> {
 final FutureProvider<DateTime?> sincronizacionExamenesProvider =
     FutureProvider<DateTime?>((Ref ref) async {
   try {
-    await ref.read(examenRepositoryProvider).sincronizar();
+    // Además avisa con una notificación si cambió algo de Mis ETS (F2.1).
+    await sincronizarYAvisarCambios(ref);
     return DateTime.now();
   } on Failure {
     return null;

@@ -1,4 +1,5 @@
 import '../../../../core/local/seed/datos_semilla_escom.dart';
+import '../../../../core/network/fechas_firestore.dart';
 import '../../domain/entities/examen.dart';
 import 'examen_model.dart';
 
@@ -62,6 +63,12 @@ class EntradaOficialMapper {
         (entrada['franjas'] as List<dynamic>? ?? const <dynamic>[])
             .cast<Map<String, dynamic>>();
     final String horarioTexto = entrada['horarioTexto'] as String? ?? '';
+    // Historial que guarda el scraper (F2.1); en Firestore la fecha es un
+    // Timestamp.
+    final List<CambioExamen> cambios = CambioExamen.listaDesde(
+      entrada['cambios'],
+      leerFecha: fechaDesdeFirestore,
+    );
 
     ExamenModel crear(String id, int inicioMinutos, String indicaciones) {
       final DateTime fecha = DateTime(
@@ -95,6 +102,7 @@ class EntradaOficialMapper {
         salonAnterior: entrada['salonAnterior'] as String? ?? '',
         requiereProyecto: entrada['requiereProyecto'] as bool?,
         requiereCorreo: entrada['requiereCorreo'] as bool? ?? false,
+        cambios: cambios,
       );
     }
 
