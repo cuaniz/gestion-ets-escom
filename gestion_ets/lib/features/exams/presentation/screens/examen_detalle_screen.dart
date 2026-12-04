@@ -22,6 +22,7 @@ import '../../../export/domain/ics_export_service.dart';
 import '../../../plan_estudio/presentation/tarjeta_plan_estudio.dart';
 import '../../../grupos/presentation/tarjeta_grupos_estudio.dart';
 import '../../../tips/presentation/tarjeta_tips_materia.dart';
+import '../../../ubicacion/presentation/esquema_ubicacion_salon.dart';
 import '../widgets/tarjeta_historial_cambios.dart';
 import '../../../favorites/presentation/providers/favoritos_provider.dart';
 import '../../../notifications/presentation/providers/notificacion_provider.dart';
@@ -138,6 +139,8 @@ class _Contenido extends ConsumerWidget {
         ],
         const SizedBox(height: 16),
         SeccionMaterialProfesor(examen: examen),
+        // Esquema del edificio y piso (solo si el salón trae código).
+        TarjetaUbicacionSalon(examen: examen, margenSuperior: 16),
         const SizedBox(height: 16),
         TarjetaTipsMateria(materia: examen.unidadAprendizaje),
         // Los grupos son por periodo; los ETS de ejemplo no tienen periodo.

@@ -13,6 +13,8 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
 import '../../../exams/domain/entities/examen.dart';
+import '../../../ubicacion/domain/ubicacion_salon.dart';
+import '../../../ubicacion/presentation/esquema_ubicacion_salon.dart';
 import '../../../home/presentation/widgets/resumen_inicio.dart'
     show CuentaRegresivaEts;
 import '../../domain/dia_examen.dart';
@@ -254,6 +256,12 @@ class _TarjetaExamenDeHoy extends StatelessWidget {
                 Icons.swap_horiz_rounded,
                 'Cambió de salón (antes: ${examen.salonAnterior})',
               ),
+            if (interpretarSalon(examen.salonNombre)
+                case final UbicacionSalon ubicacion) ...<Widget>[
+              const SizedBox(height: 8),
+              EsquemaUbicacionSalon(ubicacion: ubicacion),
+              const SizedBox(height: 8),
+            ],
             if (examen.profesorEvaluador.trim().isNotEmpty)
               fila(Icons.person_outline_rounded,
                   'Coordinador: ${examen.profesorEvaluador}'),
