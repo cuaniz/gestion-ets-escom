@@ -21,6 +21,8 @@ import '../../features/exams/domain/repositories/examen_repository.dart';
 import '../../features/exams/domain/usecases/buscar_examenes_usecase.dart';
 import '../../features/export/domain/calendario_telefono_service.dart';
 import '../../features/periodos/domain/repositories/periodos_repository.dart';
+import '../../features/tips/data/tips_firestore_repository.dart';
+import '../../features/tips/domain/tip.dart';
 import '../../features/notifications/domain/notificacion_service.dart';
 import '../media/media_picker_service.dart';
 import '../security/jwt_token_service.dart';
@@ -118,6 +120,10 @@ final Provider<CatalogoRepository> catalogoRepositoryProvider =
 // --- Respaldo de Mis ETS en la nube ---
 final Provider<RespaldoRepository> respaldoRepositoryProvider =
     Provider<RespaldoRepository>((Ref ref) => RespaldoFirestoreRepository());
+
+// --- Tips por materia (F3.1) ---
+final Provider<TipsRepository> tipsRepositoryProvider =
+    Provider<TipsRepository>((Ref ref) => TipsFirestoreRepository());
 
 // --- Trámite ETS ---
 final Provider<GuiaRepository> guiaRepositoryProvider =

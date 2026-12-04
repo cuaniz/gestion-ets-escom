@@ -111,6 +111,80 @@ service cloud.firestore {
       allow write: if esAdministrativo();
     }
 
+    // Tips por materia (F3.1). Los escriben alumnos con cuenta; son anónimos
+    // para los demás (solo se guarda el uid del autor). Cada cuenta puede
+    // agregar o quitar SU voto de "útil" y reportar una vez. Con 3 reportes
+    // el tip se oculta solo, salvo que el administrador ya lo haya revisado.
+    // Los alumnos solo leen tips visibles: la app filtra `oculto == false`.
+    match /tips/{tip} {
+      allow read: if resource.data.oculto == false
+        || esAdministrativo()
+        || (autenticado() && resource.data.autor == request.auth.uid);
+
+      allow create: if autenticado() && tipNuevoValido();
+
+      allow update: if autenticado()
+        && (votoValido() || reporteValido() || moderacionValida());
+
+      allow delete: if autenticado()
+        && (resource.data.autor == request.auth.uid || esAdministrativo());
+    }
+
+    function tipNuevoValido() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['materiaClave', 'materia', 'texto', 'autor',
+                               'creadoEn', 'votantes', 'reportantes',
+                               'oculto', 'revisado'])
+        && d.autor == request.auth.uid
+        && d.materiaClave is string
+        && d.materiaClave.size() > 0 && d.materiaClave.size() <= 200
+        && d.materia is string && d.materia.size() <= 200
+        && d.texto is string
+        && d.texto.size() >= 10 && d.texto.size() <= 1000
+        && d.creadoEn == request.time
+        && d.votantes == [] && d.reportantes == []
+        && d.oculto == false && d.revisado == false;
+    }
+
+    // Agrega o quita exactamente el voto de la propia cuenta (no del autor).
+    function votoValido() {
+      let uid = request.auth.uid;
+      let antes = resource.data.votantes.toSet();
+      let despues = request.resource.data.votantes.toSet();
+      return request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['votantes'])
+        && resource.data.autor != uid
+        && request.resource.data.votantes.size() == despues.size()
+        && ((despues.difference(antes) == [uid].toSet()
+              && antes.difference(despues).size() == 0)
+          || (antes.difference(despues) == [uid].toSet()
+              && despues.difference(antes).size() == 0));
+    }
+
+    // Agrega el reporte de la propia cuenta (una sola vez) y calcula si se
+    // oculta, igual que `ocultoTrasReporte` en la app.
+    function reporteValido() {
+      let uid = request.auth.uid;
+      let antes = resource.data.reportantes;
+      let despues = request.resource.data.reportantes;
+      return request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['reportantes', 'oculto'])
+        && resource.data.autor != uid
+        && !(uid in antes)
+        && despues == antes.concat([uid])
+        && request.resource.data.oculto == (resource.data.oculto
+             || (!resource.data.revisado && despues.size() >= 3));
+    }
+
+    // El administrador oculta o muestra un tip; queda como revisado.
+    function moderacionValida() {
+      return esAdministrativo()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['oculto', 'revisado'])
+        && request.resource.data.oculto is bool
+        && request.resource.data.revisado == true;
+    }
+
     // Bitácora de ejecuciones del scraper: solo la consultan administradores.
     match /bitacora_scraper/{documento=**} {
       allow read: if esAdministrativo();

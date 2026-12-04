@@ -10,11 +10,19 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   Timestamp,
+  addDoc,
+  arrayRemove,
+  arrayUnion,
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 
 let entorno;
@@ -260,5 +268,123 @@ describe('respaldo de Mis ETS', () => {
     await assertFails(
       setDoc(doc(beto, 'usuarios/beto/respaldo/mis_ets'), { ...respaldo, planesEstudio: 'texto' }),
     );
+  });
+});
+
+describe('tips por materia', () => {
+  const tipNuevo = (autor, extra = {}) => ({
+    materiaClave: 'calculo',
+    materia: 'Cálculo',
+    texto: 'Practica los ejercicios de la guía.',
+    autor,
+    creadoEn: serverTimestamp(),
+    votantes: [],
+    reportantes: [],
+    oculto: false,
+    revisado: false,
+    ...extra,
+  });
+
+  // Tip guardado sin reglas (como si ya existiera).
+  const sembrar = (datos) =>
+    entorno.withSecurityRulesDisabled((contexto) =>
+      setDoc(doc(contexto.firestore(), 'tips/t1'), {
+        ...tipNuevo('ana'),
+        creadoEn: Timestamp.now(),
+        ...datos,
+      }),
+    );
+
+  test('con cuenta se publica un tip propio; sin cuenta no', async () => {
+    const beto = como('beto', 'beto@example.test');
+    await assertSucceeds(addDoc(collection(beto, 'tips'), tipNuevo('beto')));
+    await assertFails(addDoc(collection(beto, 'tips'), tipNuevo('ana')));
+    await assertFails(
+      addDoc(collection(entorno.unauthenticatedContext().firestore(), 'tips'), tipNuevo('beto')),
+    );
+  });
+
+  test('no se publica con votos, oculto, texto corto o campos extra', async () => {
+    const beto = como('beto', 'beto@example.test');
+    const tips = collection(beto, 'tips');
+    await assertFails(addDoc(tips, tipNuevo('beto', { votantes: ['beto'] })));
+    await assertFails(addDoc(tips, tipNuevo('beto', { oculto: true })));
+    await assertFails(addDoc(tips, tipNuevo('beto', { texto: 'corto' })));
+    await assertFails(addDoc(tips, tipNuevo('beto', { rol: 'administrador' })));
+    await assertFails(addDoc(tips, tipNuevo('beto', { creadoEn: Timestamp.now() })));
+  });
+
+  test('invitados leen los visibles; los ocultos solo el autor y el admin', async () => {
+    await sembrar({ oculto: true });
+    const invitado = entorno.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(invitado, 'tips/t1')));
+    await assertFails(getDoc(doc(como('beto', 'beto@example.test'), 'tips/t1')));
+    await assertSucceeds(getDoc(doc(como('ana', 'ana@example.test'), 'tips/t1')));
+    await assertSucceeds(getDoc(doc(como('admin', 'admin@example.test'), 'tips/t1')));
+
+    // La consulta de la app (filtrando visibles) sí la puede hacer un invitado.
+    await assertSucceeds(
+      getDocs(query(collection(invitado, 'tips'),
+        where('materiaClave', '==', 'calculo'), where('oculto', '==', false))),
+    );
+    await assertFails(
+      getDocs(query(collection(invitado, 'tips'), where('materiaClave', '==', 'calculo'))),
+    );
+  });
+
+  test('cada cuenta agrega o quita solo su voto, y no en su propio tip', async () => {
+    await sembrar({ votantes: ['carla'] });
+    const beto = como('beto', 'beto@example.test');
+    const t = doc(beto, 'tips/t1');
+    await assertSucceeds(updateDoc(t, { votantes: arrayUnion('beto') }));
+    await assertSucceeds(updateDoc(t, { votantes: arrayRemove('beto') }));
+    await assertFails(updateDoc(t, { votantes: arrayUnion('otra') }));
+    await assertFails(updateDoc(t, { votantes: arrayRemove('carla') }));
+    await assertFails(updateDoc(t, { votantes: ['carla', 'beto', 'beto2'] }));
+    await assertFails(updateDoc(t, { votantes: arrayUnion('beto'), texto: 'Cambiado por otro alumno' }));
+    await assertFails(
+      updateDoc(doc(como('ana', 'ana@example.test'), 'tips/t1'), { votantes: arrayUnion('ana') }),
+    );
+  });
+
+  test('reportar: una vez por cuenta y el tercero lo oculta', async () => {
+    await sembrar({ reportantes: ['carla', 'dani'] });
+    const beto = como('beto', 'beto@example.test');
+    const t = doc(beto, 'tips/t1');
+    // Con el tercer reporte tiene que quedar oculto.
+    await assertFails(updateDoc(t, { reportantes: ['carla', 'dani', 'beto'], oculto: false }));
+    await assertFails(updateDoc(t, { reportantes: ['carla', 'dani', 'otra'], oculto: true }));
+    await assertSucceeds(updateDoc(t, { reportantes: ['carla', 'dani', 'beto'], oculto: true }));
+  });
+
+  test('con menos de 3 reportes un alumno no lo puede ocultar', async () => {
+    await sembrar({});
+    const t = doc(como('beto', 'beto@example.test'), 'tips/t1');
+    await assertFails(updateDoc(t, { reportantes: ['beto'], oculto: true }));
+    await assertFails(updateDoc(t, { oculto: true }));
+    await assertSucceeds(updateDoc(t, { reportantes: ['beto'], oculto: false }));
+    await assertFails(updateDoc(t, { reportantes: ['beto', 'beto'], oculto: false }));
+  });
+
+  test('revisado por el admin, los reportes ya no lo ocultan', async () => {
+    await sembrar({ reportantes: ['carla', 'dani'], revisado: true });
+    const t = doc(como('beto', 'beto@example.test'), 'tips/t1');
+    await assertFails(updateDoc(t, { reportantes: ['carla', 'dani', 'beto'], oculto: true }));
+    await assertSucceeds(updateDoc(t, { reportantes: ['carla', 'dani', 'beto'], oculto: false }));
+  });
+
+  test('solo el admin modera y borran el autor o el admin', async () => {
+    await sembrar({ reportantes: ['a', 'b', 'c'], oculto: true });
+    const admin = doc(como('admin', 'admin@example.test'), 'tips/t1');
+    await assertFails(
+      updateDoc(doc(como('beto', 'beto@example.test'), 'tips/t1'), { oculto: false, revisado: true }),
+    );
+    await assertFails(updateDoc(admin, { oculto: false, revisado: true, texto: 'Editado por admin' }));
+    await assertSucceeds(updateDoc(admin, { oculto: false, revisado: true }));
+
+    await assertFails(deleteDoc(doc(como('beto', 'beto@example.test'), 'tips/t1')));
+    await assertSucceeds(deleteDoc(doc(como('ana', 'ana@example.test'), 'tips/t1')));
+    await sembrar({});
+    await assertSucceeds(deleteDoc(admin));
   });
 });
