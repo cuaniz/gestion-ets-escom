@@ -96,7 +96,7 @@ class _Contenido extends ConsumerWidget {
     final bool tieneSesion = ref.watch(idCuentaActivaProvider) != null;
     final bool esEnCalendario =
         enCalendario.valueOrNull?.contains(examen.id) ?? false;
-    final int anticipacionHoras = ref.watch(anticipacionRecordatorioProvider);
+    final Set<int> anticipaciones = ref.watch(anticipacionesRecordatorioProvider);
     final bool notificacionesActivas = ref.watch(notificacionesActivasProvider);
     final ConvocatoriaEts convocatoria = ref.watch(convocatoriaEtsProvider);
     final Map<String, SeguimientoExamen> seguimientos =
@@ -135,7 +135,7 @@ class _Contenido extends ConsumerWidget {
           ref,
           tieneSesion,
           esEnCalendario,
-          anticipacionHoras,
+          anticipaciones,
           notificacionesActivas,
           urlMapaSalon,
           convocatoria,
@@ -153,7 +153,7 @@ class _Contenido extends ConsumerWidget {
     WidgetRef ref,
     bool tieneSesion,
     bool esEnCalendario,
-    int anticipacionHoras,
+    Set<int> anticipaciones,
     bool notificacionesActivas,
     String? urlMapaSalon,
     ConvocatoriaEts convocatoria,
@@ -185,17 +185,17 @@ class _Contenido extends ConsumerWidget {
                         ),
                   ),
                   for (final int h in AppConstants.opcionesAnticipacionHoras)
-                    ChoiceChip(
-                      label: Text('$h h'),
-                      selected: anticipacionHoras == h,
+                    FilterChip(
+                      label: Text(h >= 24 ? '${h ~/ 24} d' : '$h h'),
+                      selected: anticipaciones.contains(h),
                       visualDensity: VisualDensity.compact,
                       onSelected: (_) async {
                         final String? cuentaId =
                             ref.read(idCuentaActivaProvider);
                         if (cuentaId == null) return;
                         await ref
-                            .read(anticipacionRecordatorioProvider.notifier)
-                            .seleccionarHoras(h);
+                            .read(anticipacionesRecordatorioProvider.notifier)
+                            .alternar(h);
                         if (esEnCalendario &&
                             notificacionesActivas &&
                             context.mounted &&
@@ -203,12 +203,9 @@ class _Contenido extends ConsumerWidget {
                           await ref
                               .read(recordatorioExamenProvider.notifier)
                               .activar(examen, cuentaId,
-                                  anticipacion: Duration(hours: h));
+                                  horas: ref.read(anticipacionesRecordatorioProvider));
                           if (context.mounted) {
-                            _mostrarAviso(
-                              context,
-                              'Recordatorio actualizado a $h h antes del ETS.',
-                            );
+                            _mostrarAviso(context, 'Recordatorios actualizados.');
                           }
                         }
                       },
@@ -235,7 +232,7 @@ class _Contenido extends ConsumerWidget {
                 onPressed: () => _agregarAlCalendario(
                   context,
                   ref,
-                  anticipacionHoras,
+                  anticipaciones,
                   notificacionesActivas,
                 ),
                 icon: const Icon(Icons.event_available_outlined),
@@ -337,7 +334,7 @@ class _Contenido extends ConsumerWidget {
   Future<void> _agregarAlCalendario(
     BuildContext context,
     WidgetRef ref,
-    int anticipacionHoras,
+    Set<int> anticipaciones,
     bool notificacionesActivas,
   ) async {
     final String? cuentaId = ref.read(idCuentaActivaProvider);
@@ -403,8 +400,7 @@ class _Contenido extends ConsumerWidget {
       try {
         recordatorioOk = await ref
             .read(recordatorioExamenProvider.notifier)
-            .activar(examen, cuentaId,
-                anticipacion: Duration(hours: anticipacionHoras));
+            .activar(examen, cuentaId, horas: anticipaciones);
       } on Exception {
         recordatorioOk = false;
       }
@@ -415,17 +411,18 @@ class _Contenido extends ConsumerWidget {
     }
     _mostrarAviso(
       context,
-      _mensajeAgregado(telefono, recordatorioOk, anticipacionHoras),
+      _mensajeAgregado(telefono, recordatorioOk, anticipaciones),
     );
   }
 
   String _mensajeAgregado(
     ResultadoCalendario telefono,
     bool recordatorioOk,
-    int anticipacionHoras,
+    Set<int> anticipaciones,
   ) {
+    final List<int> horas = anticipaciones.toList()..sort((int a, int b) => b - a);
     final String rec = recordatorioOk
-        ? ' y te recordaremos $anticipacionHoras h antes del examen'
+        ? ' y te recordaremos ${horas.map((int h) => h >= 24 ? '${h ~/ 24} d' : '$h h').join(' y ')} antes'
         : '';
     switch (telefono) {
       case ResultadoCalendario.ok:

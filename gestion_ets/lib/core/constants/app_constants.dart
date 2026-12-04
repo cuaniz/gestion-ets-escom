@@ -69,6 +69,15 @@ class AppConstants {
   static const Duration anticipacionRecordatorio = Duration(hours: 24);
   static const List<int> opcionesAnticipacionHoras = <int>[2, 12, 24, 48];
 
+  /// Recordatorios por defecto de cada examen de Mis ETS: 1 día y 2 horas
+  /// antes.
+  static const Set<int> anticipacionesPorDefectoHoras = <int>{24, 2};
+  static const String prefAnticipacionesHoras = 'anticipaciones_recordatorio_horas';
+  static const String prefAvisarAvisosNuevos = 'avisar_avisos_nuevos';
+  static const String prefAvisarFechasClave = 'avisar_fechas_clave';
+  static const String prefAvisosVistos = 'avisos_vistos';
+  static const String prefRecordatoriosFechasClave = 'recordatorios_fechas_clave';
+
   // --- Catálogos y reglas del dominio ETS IPN / ESCOM ---
   static const List<String> turnos = <String>['Matutino', 'Vespertino'];
   static const List<int> semestres = <int>[1, 2, 3, 4, 5, 6, 7, 8];

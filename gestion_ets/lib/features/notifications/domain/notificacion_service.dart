@@ -105,6 +105,34 @@ class NotificacionService {
     }
   }
 
+  /// Muestra una notificación en este momento (p. ej. un aviso nuevo).
+  Future<void> mostrarAhora({
+    required int id,
+    required String titulo,
+    required String cuerpo,
+  }) async {
+    await inicializar();
+    try {
+      await _plugin.show(
+        id,
+        titulo,
+        cuerpo,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            AppConstants.canalRecordatoriosId,
+            AppConstants.canalRecordatoriosNombre,
+            channelDescription: AppConstants.canalRecordatoriosDescripcion,
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+      );
+    } on Exception catch (error) {
+      debugPrint('No fue posible mostrar la notificación $id: $error');
+    }
+  }
+
   Future<void> cancelar(int id) => _plugin.cancel(id);
 
   /// Deriva un identificador entero estable a partir del id del examen,

@@ -150,19 +150,32 @@ class EtsProcesoLocalDataSource {
     );
   }
 
-  // --- Preferencia de anticipación del recordatorio ---
+  // --- Preferencia de anticipación de los recordatorios ---
 
-  int leerAnticipacionHoras() {
-    final int? horas = _prefs.getInt(AppConstants.prefAnticipacionHoras);
-    if (horas != null && AppConstants.opcionesAnticipacionHoras.contains(horas)) {
-      return horas;
-    }
-    return AppConstants.anticipacionRecordatorio.inHours;
+  /// Con cuántas horas de anticipación se avisa de cada examen. Por defecto
+  /// 1 día y 2 horas antes.
+  Set<int> leerAnticipaciones() {
+    final List<String>? guardadas =
+        _prefs.getStringList(AppConstants.prefAnticipacionesHoras);
+    final Set<int> horas = <int>{
+      for (final String h in guardadas ?? const <String>[])
+        if (AppConstants.opcionesAnticipacionHoras.contains(int.tryParse(h)))
+          int.parse(h),
+    };
+    return horas.isEmpty ? AppConstants.anticipacionesPorDefectoHoras : horas;
   }
 
-  Future<void> guardarAnticipacionHoras(int horas) {
-    return _prefs.setInt(AppConstants.prefAnticipacionHoras, horas);
-  }
+  Future<void> guardarAnticipaciones(Set<int> horas) => _prefs.setStringList(
+        AppConstants.prefAnticipacionesHoras,
+        <String>[for (final int h in horas) '$h'],
+      );
+
+  // --- Qué avisos recibir ---
+
+  bool leerPreferencia(String clave) => _prefs.getBool(clave) ?? true;
+
+  Future<void> guardarPreferencia(String clave, bool valor) =>
+      _prefs.setBool(clave, valor);
 
   // --- Preferencias de la cuenta (Tema y notificaciones globales) ---
 

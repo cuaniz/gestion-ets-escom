@@ -18,7 +18,8 @@ class ConfiguracionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeMode modoTema = ref.watch(temaModoProvider);
     final bool notificacionesActivas = ref.watch(notificacionesActivasProvider);
-    final int anticipacionHoras = ref.watch(anticipacionRecordatorioProvider);
+    final Set<int> anticipaciones = ref.watch(anticipacionesRecordatorioProvider);
+    final Set<TipoAvisoLocal> avisos = ref.watch(preferenciasAvisosProvider);
     final TokenInfo? tokenInfo = ref.watch(tokenSesionInfoProvider).valueOrNull;
     final ColorScheme esquema = Theme.of(context).colorScheme;
     final TextTheme texto = Theme.of(context).textTheme;
@@ -67,7 +68,7 @@ class ConfiguracionScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: Text(
-              'Avisarme con anticipación de',
+              'Avisarme antes de cada examen (puedes elegir varias)',
               style: texto.labelMedium?.copyWith(color: esquema.onSurfaceVariant),
             ),
           ),
@@ -78,13 +79,13 @@ class ConfiguracionScreen extends ConsumerWidget {
               runSpacing: 6,
               children: <Widget>[
                 for (final int h in AppConstants.opcionesAnticipacionHoras)
-                  ChoiceChip(
-                    label: Text('$h h'),
-                    selected: anticipacionHoras == h,
+                  FilterChip(
+                    label: Text(h >= 24 ? '${h ~/ 24} día${h > 24 ? 's' : ''}' : '$h horas'),
+                    selected: anticipaciones.contains(h),
                     onSelected: notificacionesActivas
                         ? (_) => ref
-                            .read(anticipacionRecordatorioProvider.notifier)
-                            .seleccionarHoras(h)
+                            .read(anticipacionesRecordatorioProvider.notifier)
+                            .alternar(h)
                         : null,
                   ),
               ],
@@ -98,6 +99,29 @@ class ConfiguracionScreen extends ConsumerWidget {
                 style: texto.bodySmall?.copyWith(color: esquema.outline),
               ),
             ),
+          const Divider(height: 32),
+          const _Encabezado('Avisos de ESCOM'),
+          SwitchListTile(
+            secondary: const Icon(Icons.campaign_outlined),
+            title: const Text('Avisos nuevos'),
+            subtitle: const Text('Te avisamos al abrir la app si hay avisos nuevos'),
+            value: avisos.contains(TipoAvisoLocal.avisosNuevos),
+            onChanged: (bool v) => ref
+                .read(preferenciasAvisosProvider.notifier)
+                .cambiar(TipoAvisoLocal.avisosNuevos, v),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.event_note_outlined),
+            title: const Text('Fechas clave'),
+            subtitle: const Text(
+              'Recordatorio a las 9:00 el día de cada fecha importante '
+              '(p. ej. inicio de inscripción)',
+            ),
+            value: avisos.contains(TipoAvisoLocal.fechasClave),
+            onChanged: (bool v) => ref
+                .read(preferenciasAvisosProvider.notifier)
+                .cambiar(TipoAvisoLocal.fechasClave, v),
+          ),
           const Divider(height: 32),
           const _Encabezado('Seguridad'),
           ListTile(

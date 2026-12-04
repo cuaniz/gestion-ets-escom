@@ -211,23 +211,65 @@ class PerfilAlumnoNotifier extends Notifier<PerfilAlumnoEts> {
   }
 }
 
-/// Preferencia de cuántas horas antes del ETS programar el recordatorio local.
-final NotifierProvider<AnticipacionRecordatorioNotifier, int>
-    anticipacionRecordatorioProvider =
-    NotifierProvider<AnticipacionRecordatorioNotifier, int>(
-  AnticipacionRecordatorioNotifier.new,
+/// Con cuántas horas de anticipación se recuerda cada examen de Mis ETS
+/// (varias a la vez; por defecto 1 día y 2 horas).
+final NotifierProvider<AnticipacionesRecordatorioNotifier, Set<int>>
+    anticipacionesRecordatorioProvider =
+    NotifierProvider<AnticipacionesRecordatorioNotifier, Set<int>>(
+  AnticipacionesRecordatorioNotifier.new,
 );
 
-class AnticipacionRecordatorioNotifier extends Notifier<int> {
+class AnticipacionesRecordatorioNotifier extends Notifier<Set<int>> {
   EtsProcesoLocalDataSource get _local =>
       ref.read(etsProcesoLocalDataSourceProvider);
 
   @override
-  int build() => _local.leerAnticipacionHoras();
+  Set<int> build() => _local.leerAnticipaciones();
 
-  Future<void> seleccionarHoras(int horas) async {
-    state = horas;
-    await _local.guardarAnticipacionHoras(horas);
+  /// Activa o quita una anticipación. Siempre queda al menos una.
+  Future<void> alternar(int horas) async {
+    final Set<int> nuevo = Set<int>.of(state);
+    if (!nuevo.remove(horas)) {
+      nuevo.add(horas);
+    }
+    if (nuevo.isEmpty) {
+      return;
+    }
+    state = nuevo;
+    await _local.guardarAnticipaciones(nuevo);
+  }
+}
+
+/// Preferencias de qué avisos recibir (además de los de los exámenes).
+enum TipoAvisoLocal {
+  avisosNuevos(AppConstants.prefAvisarAvisosNuevos),
+  fechasClave(AppConstants.prefAvisarFechasClave);
+
+  const TipoAvisoLocal(this.clave);
+
+  final String clave;
+}
+
+final NotifierProvider<PreferenciasAvisosNotifier, Set<TipoAvisoLocal>>
+    preferenciasAvisosProvider =
+    NotifierProvider<PreferenciasAvisosNotifier, Set<TipoAvisoLocal>>(
+  PreferenciasAvisosNotifier.new,
+);
+
+/// Tipos de aviso activos (por defecto, todos).
+class PreferenciasAvisosNotifier extends Notifier<Set<TipoAvisoLocal>> {
+  EtsProcesoLocalDataSource get _local =>
+      ref.read(etsProcesoLocalDataSourceProvider);
+
+  @override
+  Set<TipoAvisoLocal> build() => <TipoAvisoLocal>{
+        for (final TipoAvisoLocal t in TipoAvisoLocal.values)
+          if (_local.leerPreferencia(t.clave)) t,
+      };
+
+  Future<void> cambiar(TipoAvisoLocal tipo, bool activo) async {
+    state = <TipoAvisoLocal>{...state.where((TipoAvisoLocal t) => t != tipo), if (activo) tipo};
+    await _local.guardarPreferencia(tipo.clave, activo);
   }
 }
 

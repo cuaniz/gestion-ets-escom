@@ -56,7 +56,7 @@ void main() {
       final EtsProcesoLocalDataSource ds = EtsProcesoLocalDataSource(prefs);
 
       expect(ds.leerConvocatoria().costoPorExamen, 20.0);
-      expect(ds.leerAnticipacionHoras(), 24);
+      expect(ds.leerAnticipaciones(), <int>{24, 2});
 
       final ConvocatoriaEts nueva = ConvocatoriaEts.porDefecto().copyWith(
         periodo: 'ETS Especial 2026-2',
@@ -108,8 +108,8 @@ void main() {
       expect(ds.leerPerfilAlumno().boleta, '2024630199');
       expect(ds.leerPerfilAlumno().avatarPath, '/media/avatars/luis.jpg');
 
-      await ds.guardarAnticipacionHoras(48);
-      expect(ds.leerAnticipacionHoras(), 48);
+      await ds.guardarAnticipaciones(<int>{48, 2});
+      expect(ds.leerAnticipaciones(), <int>{48, 2});
 
       await ds.guardarModoTema(ThemeMode.dark);
       expect(ds.leerModoTema(), ThemeMode.dark);

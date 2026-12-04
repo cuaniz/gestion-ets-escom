@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../agenda/presentation/providers/respaldo_provider.dart';
+import '../../../notifications/presentation/providers/revision_avisos_provider.dart';
 import '../../../avisos/presentation/avisos_screen.dart';
 import '../../../ets_process/presentation/screens/guia_ets_screen.dart';
 import '../../../exams/presentation/screens/busqueda_screen.dart';
@@ -33,6 +34,8 @@ class _InicioShellState extends ConsumerState<InicioShell> {
   Widget build(BuildContext context) {
     // Recupera / sube el respaldo de Mis ETS al entrar con una cuenta.
     ref.watch(restauracionRespaldoProvider);
+    // Avisos nuevos y recordatorios de fechas clave (al abrir la app).
+    ref.watch(revisionAvisosProvider);
     final List<Widget> pantallas = <Widget>[
       InicioScreen(
         onIrABuscar: () => _cambiarTab(_tabBuscar),
