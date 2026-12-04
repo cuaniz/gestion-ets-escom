@@ -69,7 +69,7 @@ void main() {
       await ds.guardarChecklist(
           'cuenta-a', <String, bool>{'pago_compactado': true});
       expect(ds.leerChecklist('cuenta-a')['pago_compactado'], isTrue);
-      expect(ds.leerChecklist('cuenta-b')['pago_compactado'], isFalse);
+      expect(ds.leerChecklist('cuenta-b')['pago_compactado'] ?? false, isFalse);
 
       await ds.guardarSeguimientos('cuenta-a', <String, SeguimientoExamen>{
         'e1': const SeguimientoExamen(

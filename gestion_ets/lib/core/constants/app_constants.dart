@@ -49,6 +49,8 @@ class AppConstants {
   static const String prefVersionSemilla = 'version_semilla';
   static const String prefConvocatoriaEts = 'convocatoria_ets';
   static const String prefChecklistEts = 'checklist_ets';
+  static const String prefChecklistDocumentos = 'checklist_documentos';
+  static const String prefGuiaTramite = 'guia_tramite';
   static const String prefSeguimientoEts = 'seguimiento_ets';
   static const String prefPerfilAlumnoEts = 'perfil_alumno_ets';
   static const String prefAnticipacionHoras = 'anticipacion_recordatorio_horas';

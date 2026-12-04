@@ -42,33 +42,55 @@ class EtsProcesoLocalDataSource {
 
   // --- Checklist del trámite ---
 
-  Map<String, bool> leerChecklist(String cuentaId) {
-    final Map<String, bool> base = <String, bool>{
-      for (final PasoChecklistInfo paso in ChecklistOficialEts.pasos) paso.id: false,
-    };
-    final String? crudo =
-        _prefs.getString('${AppConstants.prefChecklistEts}.$cuentaId');
+  /// Casillas palomeadas por la cuenta (pasos del trámite o, con
+  /// [clave] = `prefChecklistDocumentos`, documentos). Las que faltan valen
+  /// `false`; se aceptan ids nuevos porque la guía viene de la nube.
+  Map<String, bool> leerChecklist(
+    String cuentaId, {
+    String clave = AppConstants.prefChecklistEts,
+  }) {
+    final String? crudo = _prefs.getString('$clave.$cuentaId');
     if (crudo == null || crudo.isEmpty) {
-      return base;
+      return <String, bool>{};
     }
     try {
       final Map<String, dynamic> decodificado =
           jsonDecode(crudo) as Map<String, dynamic>;
-      for (final MapEntry<String, dynamic> entry in decodificado.entries) {
-        if (base.containsKey(entry.key) && entry.value is bool) {
-          base[entry.key] = entry.value as bool;
-        }
-      }
-      return base;
+      return <String, bool>{
+        for (final MapEntry<String, dynamic> entry in decodificado.entries)
+          if (entry.value is bool) entry.key: entry.value as bool,
+      };
     } on FormatException {
-      return base;
+      return <String, bool>{};
     }
   }
 
-  Future<void> guardarChecklist(String cuentaId, Map<String, bool> estado) {
-    return _prefs.setString(
-        '${AppConstants.prefChecklistEts}.$cuentaId', jsonEncode(estado));
+  Future<void> guardarChecklist(
+    String cuentaId,
+    Map<String, bool> estado, {
+    String clave = AppConstants.prefChecklistEts,
+  }) {
+    return _prefs.setString('$clave.$cuentaId', jsonEncode(estado));
   }
+
+  // --- Guía del trámite (copia de `contenido/guia`) ---
+
+  /// Copia guardada de la guía; si no hay, la de por defecto con la
+  /// convocatoria que se hubiera editado antes en este teléfono.
+  GuiaTramite leerGuia() {
+    final String? crudo = _prefs.getString(AppConstants.prefGuiaTramite);
+    if (crudo != null && crudo.isNotEmpty) {
+      try {
+        return GuiaTramite.fromJson(jsonDecode(crudo) as Map<String, dynamic>);
+      } on FormatException {
+        // Copia dañada: se usa la de por defecto.
+      }
+    }
+    return GuiaTramite.porDefecto().copyWith(convocatoria: leerConvocatoria());
+  }
+
+  Future<void> guardarGuia(GuiaTramite guia) =>
+      _prefs.setString(AppConstants.prefGuiaTramite, jsonEncode(guia.toJson()));
 
   // --- Seguimiento individual por examen ---
 

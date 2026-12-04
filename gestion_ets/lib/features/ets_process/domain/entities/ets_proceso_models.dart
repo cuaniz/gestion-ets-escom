@@ -271,49 +271,173 @@ class PasoChecklistInfo {
   final String referencia;
 }
 
-/// Catálogo fijo de los 5 pasos del proceso de ETS en **ESCOM · IPN**.
+/// Un documento que el alumno debe llevar (checklist personal palomeable).
+class DocumentoRequisito {
+  const DocumentoRequisito({
+    required this.id,
+    required this.titulo,
+    this.descripcion = '',
+  });
+
+  factory DocumentoRequisito.fromJson(Map<String, dynamic> json) =>
+      DocumentoRequisito(
+        id: json['id']?.toString() ?? '',
+        titulo: json['titulo'] as String? ?? '',
+        descripcion: json['descripcion'] as String? ?? '',
+      );
+
+  final String id;
+  final String titulo;
+  final String descripcion;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'titulo': titulo,
+        'descripcion': descripcion,
+      };
+}
+
+PasoChecklistInfo pasoDesdeJson(Map<String, dynamic> json) => PasoChecklistInfo(
+      id: json['id']?.toString() ?? '',
+      titulo: json['titulo'] as String? ?? '',
+      descripcion: json['descripcion'] as String? ?? '',
+      referencia: json['referencia'] as String? ?? '',
+    );
+
+Map<String, dynamic> pasoAJson(PasoChecklistInfo p) => <String, dynamic>{
+      'id': p.id,
+      'titulo': p.titulo,
+      'descripcion': p.descripcion,
+      'referencia': p.referencia,
+    };
+
+/// Contenido de la **Guía ETS**: convocatoria (fechas y costo), pasos del
+/// trámite y documentos. Vive en Firestore (`contenido/guia`) para que el
+/// administrador lo cambie sin publicar otra versión de la app; el teléfono
+/// guarda una copia para usarla sin internet.
+class GuiaTramite {
+  const GuiaTramite({
+    required this.convocatoria,
+    required this.pasos,
+    required this.documentos,
+  });
+
+  factory GuiaTramite.porDefecto() => GuiaTramite(
+        convocatoria: ConvocatoriaEts.porDefecto(),
+        pasos: ChecklistOficialEts.pasos,
+        documentos: ChecklistOficialEts.documentos,
+      );
+
+  /// Lo que falte o venga vacío se toma de [GuiaTramite.porDefecto].
+  factory GuiaTramite.fromJson(Map<String, dynamic> json) {
+    final GuiaTramite defecto = GuiaTramite.porDefecto();
+    final Object? convocatoria = json['convocatoria'];
+    final List<PasoChecklistInfo> pasos = <PasoChecklistInfo>[
+      for (final Object? p in (json['pasos'] as List<Object?>?) ?? const <Object?>[])
+        if (p is Map) pasoDesdeJson(Map<String, dynamic>.from(p)),
+    ].where((PasoChecklistInfo p) => p.id.isNotEmpty && p.titulo.isNotEmpty).toList();
+    final List<DocumentoRequisito> documentos = <DocumentoRequisito>[
+      for (final Object? d in (json['documentos'] as List<Object?>?) ?? const <Object?>[])
+        if (d is Map) DocumentoRequisito.fromJson(Map<String, dynamic>.from(d)),
+    ].where((DocumentoRequisito d) => d.id.isNotEmpty && d.titulo.isNotEmpty).toList();
+    return GuiaTramite(
+      convocatoria: convocatoria is Map
+          ? ConvocatoriaEts.fromJson(Map<String, dynamic>.from(convocatoria))
+          : defecto.convocatoria,
+      pasos: pasos.isEmpty ? defecto.pasos : pasos,
+      documentos: documentos.isEmpty ? defecto.documentos : documentos,
+    );
+  }
+
+  final ConvocatoriaEts convocatoria;
+  final List<PasoChecklistInfo> pasos;
+  final List<DocumentoRequisito> documentos;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'convocatoria': convocatoria.toJson(),
+        'pasos': pasos.map(pasoAJson).toList(),
+        'documentos': documentos.map((DocumentoRequisito d) => d.toJson()).toList(),
+      };
+
+  GuiaTramite copyWith({
+    ConvocatoriaEts? convocatoria,
+    List<PasoChecklistInfo>? pasos,
+    List<DocumentoRequisito>? documentos,
+  }) =>
+      GuiaTramite(
+        convocatoria: convocatoria ?? this.convocatoria,
+        pasos: pasos ?? this.pasos,
+        documentos: documentos ?? this.documentos,
+      );
+}
+
+/// Contenido por defecto de la guía: el trámite **presencial** de ESCOM.
+/// El administrador lo puede cambiar desde el panel.
 abstract final class ChecklistOficialEts {
   static const List<PasoChecklistInfo> pasos = <PasoChecklistInfo>[
     PasoChecklistInfo(
-      id: 'verificar_saes',
-      titulo: '1. Verificar materias en Estado General (SAES)',
+      id: 'elegir_materias',
+      titulo: '1. Elegir tus materias',
       descripcion:
-          'Confirma que cada unidad de aprendizaje aparezca como no acreditada '
-          'y que ya la cursaste previamente, o cuenta con dictamen vigente de COSIE/CGC.',
-      referencia: 'Reglamento General de Estudios IPN · Art. 48',
+          'Revisa en Buscar ETS la fecha, horario y salón de cada materia y '
+          'agrégalas a Mis ETS. Cuida que no caigan el mismo día y turno.',
+      referencia: 'Calendario oficial de ETS · ESCOM',
     ),
     PasoChecklistInfo(
-      id: 'pago_compactado',
-      titulo: '2. Realizar pago compactado de derechos',
+      id: 'pagar',
+      titulo: '2. Pagar',
       descripcion:
-          'Paga en un solo depósito el total (cantidad de ETS × costo vigente). '
-          'Anota al reverso con tinta azul: nombre completo, boleta y materias.',
-      referencia: 'Recursos Financieros · ESCOM',
+          'Paga el total (número de ETS × costo vigente) en un solo pago y '
+          'saca copias de tu ficha de pago.',
+      referencia: 'Ficha de pago · ESCOM',
     ),
     PasoChecklistInfo(
-      id: 'registro_saes',
-      titulo: '3. Registrar ETS en SAES sin traslapes',
+      id: 'ventanilla',
+      titulo: '3. Inscribirte en ventanilla de Gestión Escolar',
       descripcion:
-          'Inscribe tus materias en las fechas de convocatoria. Revisa que '
-          'ningún horario se empalme; si ocurre un traslape, ajusta el turno en SAES.',
-      referencia: 'SAES ESCOM · Registro en línea',
-    ),
-    PasoChecklistInfo(
-      id: 'validar_gestion',
-      titulo: '4. Imprimir comprobantes y validar trámite',
-      descripcion:
-          'Imprime dos comprobantes de registro de ETS del SAES y entrega/valida '
-          'junto con tu voucher original en Gestión Escolar según indique la circular.',
+          'La inscripción es presencial: acude en las fechas de la '
+          'convocatoria con tu ficha de pago (original y copias) y, si aplica, '
+          'tu dictamen vigente.',
       referencia: 'Gestión Escolar · ESCOM',
     ),
     PasoChecklistInfo(
-      id: 'presentar_examen',
-      titulo: '5. Presentarse 20 min antes con documentos',
+      id: 'verificar_saes',
+      titulo: '4. Verificar en el SAES e imprimir tu comprobante',
       descripcion:
-          'Acude al salón o laboratorio asignado con tu credencial vigente del IPN '
-          '(o identificación oficial) y tu comprobante de registro impreso.',
-      referencia: 'Día de aplicación del ETS',
+          'Después de inscribirte, revisa en el SAES que aparezcan tus ETS e '
+          'imprime el comprobante.',
+      referencia: 'SAES',
+    ),
+    PasoChecklistInfo(
+      id: 'presentarse',
+      titulo: '5. Presentarte con tu credencial',
+      descripcion:
+          'Llega 20 minutos antes al salón o laboratorio con tu credencial '
+          'vigente y tu comprobante impreso.',
+      referencia: 'Día del examen',
+    ),
+  ];
+
+  static const List<DocumentoRequisito> documentos = <DocumentoRequisito>[
+    DocumentoRequisito(
+      id: 'ficha_pago',
+      titulo: 'Ficha de pago (original y copias)',
+      descripcion: 'Por el total de tus ETS.',
+    ),
+    DocumentoRequisito(
+      id: 'dictamen',
+      titulo: 'Dictamen vigente (si aplica)',
+      descripcion: 'Solo si tu situación académica lo requiere.',
+    ),
+    DocumentoRequisito(
+      id: 'comprobante_saes',
+      titulo: 'Comprobante del SAES impreso',
+      descripcion: 'Después de verificar tu inscripción.',
+    ),
+    DocumentoRequisito(
+      id: 'credencial',
+      titulo: 'Credencial vigente',
+      descripcion: 'Del IPN, o identificación oficial.',
     ),
   ];
 }
-

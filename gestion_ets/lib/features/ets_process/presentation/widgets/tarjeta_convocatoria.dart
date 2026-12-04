@@ -4,7 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../domain/entities/ets_proceso_models.dart';
 import '../../domain/services/calculadora_ets.dart';
 
-/// Convocatoria vigente como línea de tiempo de tres pasos (Registro SAES,
+/// Convocatoria vigente como línea de tiempo de tres pasos (Inscripción,
 /// Pago y validación, Aplicación), con acceso opcional a la guía del trámite.
 class TarjetaConvocatoria extends StatelessWidget {
   const TarjetaConvocatoria({
@@ -54,12 +54,12 @@ class TarjetaConvocatoria extends StatelessWidget {
             children: <Widget>[
               _Paso(
                 icono: Icons.how_to_reg_outlined,
-                titulo: 'Registro SAES',
+                titulo: 'Inscripción',
                 fechas: convocatoria.fechasRegistroSaes,
               ),
               _Paso(
                 icono: Icons.payments_outlined,
-                titulo: 'Pago y validación',
+                titulo: 'Pago',
                 fechas: convocatoria.fechasPagoValidacion,
               ),
               _Paso(

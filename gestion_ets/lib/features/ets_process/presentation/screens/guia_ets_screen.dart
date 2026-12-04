@@ -30,6 +30,10 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
   Widget build(BuildContext context) {
     final ConvocatoriaEts convocatoria = ref.watch(convocatoriaEtsProvider);
     final Map<String, bool> checklist = ref.watch(checklistEtsProvider);
+    final GuiaTramite guia = ref.watch(guiaTramiteProvider);
+    final Map<String, bool> documentos = ref.watch(checklistDocumentosProvider);
+    // Descarga la guía publicada (una vez); mientras, se ve la copia guardada.
+    ref.watch(sincronizacionGuiaProvider);
     final bool tieneSesion = ref.watch(idCuentaActivaProvider) != null;
     final int misEtsCount =
         ref.watch(ref.watch(agendaCuentaActivaProvider)).valueOrNull?.length ??
@@ -68,21 +72,27 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
           ],
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        children: <Widget>[
-          _tarjetaConvocatoria(context, convocatoria),
-          const SizedBox(height: 16),
-          _tarjetaCalculadoraPago(context, convocatoria, misEtsCount),
-          const SizedBox(height: 16),
-          _tarjetaChecklist(context, checklist, tieneSesion),
-          const SizedBox(height: 16),
-          const TarjetaVerificadorReglamento(),
-          const SizedBox(height: 16),
-          const TarjetaPreguntasFrecuentes(),
-          const SizedBox(height: 16),
-          TarjetaEnlacesOficiales(convocatoria: convocatoria),
-        ],
+      body: RefreshIndicator(
+        onRefresh: () => ref.refresh(sincronizacionGuiaProvider.future),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: <Widget>[
+            _tarjetaConvocatoria(context, convocatoria),
+            const SizedBox(height: 16),
+            _tarjetaCalculadoraPago(context, convocatoria, misEtsCount),
+            const SizedBox(height: 16),
+            _tarjetaChecklist(context, guia.pasos, checklist, tieneSesion),
+            const SizedBox(height: 16),
+            _tarjetaDocumentos(
+                context, guia.documentos, documentos, tieneSesion),
+            const SizedBox(height: 16),
+            const TarjetaVerificadorReglamento(),
+            const SizedBox(height: 16),
+            const TarjetaPreguntasFrecuentes(),
+            const SizedBox(height: 16),
+            TarjetaEnlacesOficiales(convocatoria: convocatoria),
+          ],
+        ),
       ),
     );
   }
@@ -156,14 +166,14 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
                 _filaDato(
                   context,
                   Icons.app_registration_rounded,
-                  'Registro en SAES',
+                  'Inscripción en ventanilla',
                   c.fechasRegistroSaes,
                 ),
                 const SizedBox(height: 10),
                 _filaDato(
                   context,
                   Icons.receipt_long_rounded,
-                  'Pago y validación',
+                  'Pago',
                   c.fechasPagoValidacion,
                 ),
                 const SizedBox(height: 10),
@@ -325,9 +335,10 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '$_cantidadCalculadora × ${CalculadoraEts.formatearPesos(convocatoria.costoPorExamen)}',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: esquema.onSurfaceVariant,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: esquema.onSurfaceVariant,
+                                  ),
                         ),
                       ],
                     ),
@@ -350,14 +361,14 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
 
   Widget _tarjetaChecklist(
     BuildContext context,
+    List<PasoChecklistInfo> pasos,
     Map<String, bool> checklist,
     bool tieneSesion,
   ) {
     final ColorScheme esquema = Theme.of(context).colorScheme;
-    final int total = ChecklistOficialEts.pasos.length;
-    final int completados = ChecklistOficialEts.pasos
-        .where((PasoChecklistInfo p) => checklist[p.id] ?? false)
-        .length;
+    final int total = pasos.length;
+    final int completados =
+        pasos.where((PasoChecklistInfo p) => checklist[p.id] ?? false).length;
     final double progreso = total == 0 ? 0 : completados / total;
 
     return Card(
@@ -372,7 +383,7 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Checklist de trámite ETS',
+                    'Pasos del trámite',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -415,7 +426,7 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            for (final PasoChecklistInfo paso in ChecklistOficialEts.pasos)
+            for (final PasoChecklistInfo paso in pasos)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
@@ -447,5 +458,65 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
     );
   }
 
+  Widget _tarjetaDocumentos(
+    BuildContext context,
+    List<DocumentoRequisito> documentos,
+    Map<String, bool> marcados,
+    bool tieneSesion,
+  ) {
+    final ColorScheme esquema = Theme.of(context).colorScheme;
+    final int listos = documentos
+        .where((DocumentoRequisito d) => marcados[d.id] ?? false)
+        .length;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(Icons.folder_copy_outlined, color: esquema.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Documentos que debes llevar',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                Text(
+                  '$listos / ${documentos.length}',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: esquema.primary,
+                      ),
+                ),
+              ],
+            ),
+            if (!tieneSesion)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text('Inicia sesión para palomear tus documentos.'),
+              ),
+            for (final DocumentoRequisito d in documentos)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: marcados[d.id] ?? false,
+                onChanged: tieneSesion
+                    ? (_) => ref
+                        .read(checklistDocumentosProvider.notifier)
+                        .alternar(d.id)
+                    : null,
+                title: Text(d.titulo,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: d.descripcion.isEmpty ? null : Text(d.descripcion),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
-

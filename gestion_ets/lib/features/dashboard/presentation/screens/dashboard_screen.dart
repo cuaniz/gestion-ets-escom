@@ -10,6 +10,7 @@ import '../../../bitacora/presentation/bitacora_screen.dart';
 import '../../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../../ets_process/domain/services/calculadora_ets.dart';
 import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
+import '../../../ets_process/presentation/screens/guia_contenido_admin_screen.dart';
 import '../../../exams/domain/entities/examen.dart';
 import '../../../exams/presentation/providers/examen_admin_provider.dart';
 import '../../domain/estadisticas_dashboard.dart';
@@ -215,7 +216,7 @@ class _Contenido extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _lineaDato('Registro en SAES', convocatoria.fechasRegistroSaes),
+            _lineaDato('Inscripción en ventanilla', convocatoria.fechasRegistroSaes),
             _lineaDato('Pago y validación', convocatoria.fechasPagoValidacion),
             _lineaDato('Aplicación de exámenes', convocatoria.fechasAplicacion),
             _lineaDato(
@@ -230,7 +231,19 @@ class _Contenido extends ConsumerWidget {
                   child: FilledButton.tonalIcon(
                     onPressed: () => _abrirEditorConvocatoria(context, convocatoria),
                     icon: const Icon(Icons.edit_calendar_rounded),
-                    label: const Text('Editar convocatoria'),
+                    label: const Text('Convocatoria'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const GuiaContenidoAdminScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.checklist_rounded),
+                    label: const Text('Pasos y documentos'),
                   ),
                 ),
               ],
@@ -383,7 +396,7 @@ class _DialogoEditarConvocatoriaState
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _registroCtrl,
-                  decoration: const InputDecoration(labelText: 'Fechas registro en SAES'),
+                  decoration: const InputDecoration(labelText: 'Fechas de inscripción en ventanilla'),
                   validator: _requerido,
                 ),
                 const SizedBox(height: 10),
@@ -439,12 +452,9 @@ class _DialogoEditarConvocatoriaState
       ),
       actions: <Widget>[
         TextButton(
-          onPressed: () async {
-            await ref.read(convocatoriaEtsProvider.notifier).restablecer();
-            if (context.mounted) {
-              Navigator.of(context).pop();
-            }
-          },
+          onPressed: () => _publicar(
+            () => ref.read(guiaTramiteProvider.notifier).restablecerConvocatoria(),
+          ),
           child: const Text('Restablecer'),
         ),
         TextButton(
@@ -481,9 +491,26 @@ class _DialogoEditarConvocatoriaState
       indicacionesGenerales: _indicacionesCtrl.text.trim(),
       correoGestionEscolar: _correoCtrl.text.trim(),
     );
-    await ref.read(convocatoriaEtsProvider.notifier).actualizar(actualizada);
-    if (mounted) {
-      Navigator.of(context).pop();
+    await _publicar(
+      () => ref.read(guiaTramiteProvider.notifier).actualizarConvocatoria(actualizada),
+    );
+  }
+
+  /// Publica en la nube; si falla (sin internet o sin permiso) lo avisa y
+  /// deja el diálogo abierto.
+  Future<void> _publicar(Future<void> Function() accion) async {
+    try {
+      await accion();
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Convocatoria publicada para todos los alumnos')),
+        );
+      }
+    } on Failure catch (falla) {
+      if (mounted) {
+        mostrarErrorEnSnackbar(context, falla);
+      }
     }
   }
 }

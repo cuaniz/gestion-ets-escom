@@ -13,6 +13,7 @@ import '../../features/avisos/domain/usecases/obtener_avisos_usecase.dart';
 import '../../features/bitacora/domain/registro_bitacora.dart';
 import '../../features/catalogs/domain/repositories/catalogo_repository.dart';
 import '../../features/ets_process/data/ets_proceso_local_datasource.dart';
+import '../../features/ets_process/data/guia_repository.dart';
 import '../../features/exams/domain/repositories/calendario_admin_repository.dart';
 import '../../features/exams/domain/repositories/examen_repository.dart';
 import '../../features/exams/domain/usecases/buscar_examenes_usecase.dart';
@@ -113,6 +114,9 @@ final Provider<CatalogoRepository> catalogoRepositoryProvider =
     Provider<CatalogoRepository>((Ref ref) => sl<CatalogoRepository>());
 
 // --- Trámite ETS ---
+final Provider<GuiaRepository> guiaRepositoryProvider =
+    Provider<GuiaRepository>((Ref ref) => GuiaFirestoreRepository());
+
 final Provider<EtsProcesoLocalDataSource> etsProcesoLocalDataSourceProvider =
     Provider<EtsProcesoLocalDataSource>(
   (Ref ref) => EtsProcesoLocalDataSource(ref.watch(preferenciasProvider)),

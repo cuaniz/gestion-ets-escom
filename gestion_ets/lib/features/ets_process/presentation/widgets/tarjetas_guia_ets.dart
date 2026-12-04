@@ -174,15 +174,14 @@ class TarjetaPreguntasFrecuentes extends StatelessWidget {
               ],
             ),
             const ExpansionTile(
-              title: Text('¿Qué hago si se traslapan dos ETS en SAES?'),
+              title: Text('¿Qué hago si dos ETS caen el mismo día y turno?'),
               childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 14),
               children: <Widget>[
                 Text(
-                  'Verifica en la pestaña "Buscar" si la unidad de aprendizaje '
-                  'se oferta en el otro turno (Matutino o Vespertino). Durante '
-                  'el periodo de registro en SAES puedes ajustar el turno; si '
-                  'el sistema no te permite moverlo, acude a Gestión Escolar '
-                  'de ESCOM con tu comprobante para solicitar el ajuste.',
+                  'Revisa en la pestaña "Buscar" si la materia tiene otro '
+                  'horario (matutino o vespertino) y elige ese al inscribirte '
+                  'en ventanilla. Si no hay otra opción, pregunta en Gestión '
+                  'Escolar de ESCOM antes de pagar.',
                 ),
               ],
             ),
@@ -195,7 +194,7 @@ class TarjetaPreguntasFrecuentes extends StatelessWidget {
                   'La escala oficial de acreditación del IPN es de 0 a 10, '
                   'siendo 6 la calificación mínima aprobatoria. El día del ETS '
                   'llega 20 minutos antes con credencial vigente del IPN '
-                  '(o INE) y comprobante de registro SAES impreso. Si no te '
+                  '(o INE) y comprobante del SAES impreso. Si no te '
                   'presentas se registra NP (No Presentó).',
                 ),
               ],
