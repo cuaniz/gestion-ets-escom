@@ -52,6 +52,17 @@ service cloud.firestore {
       allow delete: if esAdministrativo();
     }
 
+    // Respaldo personal de Mis ETS: solo la propia cuenta.
+    match /usuarios/{uid}/respaldo/{documento} {
+      allow read, delete: if autenticado() && request.auth.uid == uid;
+      allow write: if autenticado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(
+             ['favoritos', 'seguimientos', 'actualizadoEn'])
+        && request.resource.data.favoritos is list
+        && request.resource.data.favoritos.size() <= 200
+        && request.resource.data.seguimientos is map;
+    }
+
     // Datos públicos del calendario y contenido de la app.
     // Los periodos los crea el scraper; el administrador agrega fechas
     // (inscripción, aplicación) o crea uno antes de que salga en la página.

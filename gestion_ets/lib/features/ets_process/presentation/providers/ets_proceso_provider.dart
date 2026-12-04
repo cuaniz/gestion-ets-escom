@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/dependencias_providers.dart';
 import '../../../../core/error/failures.dart';
+import '../../../agenda/presentation/providers/respaldo_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/ets_proceso_local_datasource.dart';
 import '../../domain/entities/ets_proceso_models.dart';
@@ -162,9 +163,11 @@ class SeguimientoEtsNotifier extends Notifier<Map<String, SeguimientoExamen>> {
     if (cuentaId == null) return;
     final Map<String, SeguimientoExamen> nuevo =
         Map<String, SeguimientoExamen>.of(state);
-    nuevo[seguimiento.examenId] = seguimiento;
+    nuevo[seguimiento.examenId] =
+        conResultado(state[seguimiento.examenId], seguimiento);
     state = nuevo;
     await _local.guardarSeguimientos(cuentaId, nuevo);
+    ref.read(respaldoMisEtsProvider).subirCambios();
   }
 
   Future<void> eliminar(String examenId) async {
@@ -176,6 +179,7 @@ class SeguimientoEtsNotifier extends Notifier<Map<String, SeguimientoExamen>> {
         Map<String, SeguimientoExamen>.of(state)..remove(examenId);
     state = nuevo;
     await _local.guardarSeguimientos(cuentaId, nuevo);
+    ref.read(respaldoMisEtsProvider).subirCambios();
   }
 
   Future<void> limpiarTodo() async {
@@ -183,6 +187,7 @@ class SeguimientoEtsNotifier extends Notifier<Map<String, SeguimientoExamen>> {
     if (cuentaId == null) return;
     state = <String, SeguimientoExamen>{};
     await _local.guardarSeguimientos(cuentaId, state);
+    ref.read(respaldoMisEtsProvider).subirCambios();
   }
 }
 
@@ -263,3 +268,15 @@ class NotificacionesActivasNotifier extends Notifier<bool> {
   }
 }
 
+/// Al capturar la calificación por primera vez el estado pasa solo a
+/// "Con resultado". Después el alumno puede cambiar el estado a mano.
+SeguimientoExamen conResultado(
+  SeguimientoExamen? anterior,
+  SeguimientoExamen nuevo,
+) {
+  final bool calificacionNueva =
+      nuevo.calificacion != null && anterior?.calificacion == null;
+  return calificacionNueva && nuevo.paso != PasoTramiteEts.resultado
+      ? nuevo.copyWith(paso: PasoTramiteEts.resultado)
+      : nuevo;
+}

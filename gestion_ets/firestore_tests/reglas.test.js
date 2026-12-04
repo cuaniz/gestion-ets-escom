@@ -222,3 +222,30 @@ describe('avisos y periodos', () => {
     );
   });
 });
+
+describe('respaldo de Mis ETS', () => {
+  const respaldo = { favoritos: ['e1'], seguimientos: { e1: { paso: 'pagado' } } };
+
+  test('cada cuenta lee y escribe solo el suyo', async () => {
+    const beto = como('beto', 'beto@example.test');
+    await assertSucceeds(setDoc(doc(beto, 'usuarios/beto/respaldo/mis_ets'), respaldo));
+    await assertSucceeds(getDoc(doc(beto, 'usuarios/beto/respaldo/mis_ets')));
+    await assertFails(getDoc(doc(como('ana', 'ana@example.test'), 'usuarios/beto/respaldo/mis_ets')));
+    await assertFails(
+      setDoc(doc(como('ana', 'ana@example.test'), 'usuarios/beto/respaldo/mis_ets'), respaldo),
+    );
+    await assertFails(
+      getDoc(doc(entorno.unauthenticatedContext().firestore(), 'usuarios/beto/respaldo/mis_ets')),
+    );
+  });
+
+  test('solo acepta los campos del respaldo', async () => {
+    const beto = como('beto', 'beto@example.test');
+    await assertFails(
+      setDoc(doc(beto, 'usuarios/beto/respaldo/mis_ets'), { ...respaldo, rol: 'administrador' }),
+    );
+    await assertFails(
+      setDoc(doc(beto, 'usuarios/beto/respaldo/mis_ets'), { ...respaldo, favoritos: 'e1' }),
+    );
+  });
+});

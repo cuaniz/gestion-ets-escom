@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/agenda/data/respaldo_firestore_repository.dart';
+import '../../features/agenda/domain/respaldo_mis_ets.dart';
 import '../../features/auth/data/datasources/auth_local_datasource.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/usecases/actualizar_perfil_usecase.dart';
@@ -112,6 +114,10 @@ final Provider<BitacoraRepository> bitacoraRepositoryProvider =
 
 final Provider<CatalogoRepository> catalogoRepositoryProvider =
     Provider<CatalogoRepository>((Ref ref) => sl<CatalogoRepository>());
+
+// --- Respaldo de Mis ETS en la nube ---
+final Provider<RespaldoRepository> respaldoRepositoryProvider =
+    Provider<RespaldoRepository>((Ref ref) => RespaldoFirestoreRepository());
 
 // --- Trámite ETS ---
 final Provider<GuiaRepository> guiaRepositoryProvider =

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_constants.dart';
@@ -49,7 +51,7 @@ class PrimerosPasos extends StatelessWidget {
             paso(2, 'Agrégala a Mis ETS',
                 'Te recordamos antes del examen y la ponemos en el calendario del teléfono.'),
             paso(3, 'Sigue tu trámite',
-                'Pago, registro en SAES y comprobante: aquí verás qué te falta.'),
+                'Pago, inscripción y comprobante: aquí verás qué te falta.'),
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -145,9 +147,9 @@ class TarjetaProximoEts extends StatelessWidget {
                       color: esquema.primary,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text(
-                      resumen.textoCuentaRegresiva ?? '',
-                      style: TextStyle(
+                    child: CuentaRegresivaEts(
+                      fecha: proximo.fecha,
+                      estilo: TextStyle(
                         color: esquema.onPrimary,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
@@ -200,7 +202,7 @@ class TarjetaProximoEts extends StatelessWidget {
       texto.isEmpty ? texto : '${texto[0].toUpperCase()}${texto.substring(1)}';
 }
 
-/// Fila de datos clave de *Mis ETS*: cantidad, pago compactado y avance SAES.
+/// Fila de datos clave de *Mis ETS*: cantidad, pago compactado e inscritos.
 class DatosClaveMisEts extends StatelessWidget {
   const DatosClaveMisEts({super.key, required this.resumen});
 
@@ -228,7 +230,7 @@ class DatosClaveMisEts extends StatelessWidget {
           _Dato(
             icono: Icons.how_to_reg_outlined,
             valor: '${resumen.registradosEnSaes}/$total',
-            etiqueta: 'En SAES',
+            etiqueta: 'Inscritos',
             progreso: total == 0 ? 0 : resumen.registradosEnSaes / total,
           ),
         ],
@@ -292,6 +294,52 @@ class _Dato extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Cuenta regresiva al inicio de un examen que se actualiza sola cada
+/// 30 segundos (`Faltan 2 d 5 h`, `Faltan 40 min`, `En curso`).
+class CuentaRegresivaEts extends StatefulWidget {
+  const CuentaRegresivaEts({
+    super.key,
+    required this.fecha,
+    this.estilo,
+    this.reloj = DateTime.now,
+  });
+
+  final DateTime fecha;
+  final TextStyle? estilo;
+  final DateTime Function() reloj;
+
+  @override
+  State<CuentaRegresivaEts> createState() => _CuentaRegresivaEtsState();
+}
+
+class _CuentaRegresivaEtsState extends State<CuentaRegresivaEts> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      textoCuentaRegresiva(widget.fecha.difference(widget.reloj())),
+      style: widget.estilo,
     );
   }
 }

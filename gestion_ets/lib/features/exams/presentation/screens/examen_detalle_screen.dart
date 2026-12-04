@@ -11,6 +11,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/utils/launcher_helper.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
+import '../../../agenda/domain/resumen_mis_ets.dart' show seTraslapan;
 import '../../../agenda/presentation/providers/agenda_provider.dart';
 import '../../../catalogs/domain/entities/salon.dart';
 import '../../../catalogs/presentation/providers/catalogo_provider.dart';
@@ -344,18 +345,13 @@ class _Contenido extends ConsumerWidget {
     final List<Examen> agregados =
         await ref.read(ref.read(agendaCuentaActivaProvider).future);
 
-    final DateTime inicio = examen.fecha;
-    final DateTime fin = examen.fecha.add(_duracionExamen);
     final List<Examen> traslapes = <Examen>[];
     final List<Examen> mismaMateria = <Examen>[];
     for (final Examen otro in agregados) {
       if (otro.id == examen.id) {
         continue;
       }
-      final bool seTraslapan =
-          inicio.isBefore(otro.fecha.add(_duracionExamen)) &&
-              otro.fecha.isBefore(fin);
-      if (seTraslapan) {
+      if (seTraslapan(examen, otro)) {
         traslapes.add(otro);
       }
       if (otro.unidadAprendizaje == examen.unidadAprendizaje) {
@@ -457,7 +453,7 @@ class _Contenido extends ConsumerWidget {
 
     final StringBuffer mensaje = StringBuffer();
     if (traslapes.isNotEmpty) {
-      mensaje.writeln('Se traslapa en horario con:');
+      mensaje.writeln('Cae el mismo día y turno que:');
       for (final Examen e in traslapes) {
         mensaje.writeln('•  ${e.unidadAprendizaje}\n   ${linea(e)}');
       }

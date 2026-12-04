@@ -30,7 +30,7 @@ import '../widgets/resumen_inicio.dart';
 /// - Convocatoria vigente (registro, pago y aplicación).
 /// - Sin ETS: los tres pasos para empezar, con acceso al buscador y a la guía.
 /// - Con ETS: el **próximo examen** con cuenta regresiva, avisos (traslapes o
-///   ETS sin registrar en SAES), resumen de pago y avance del trámite, y la
+///   ETS sin inscribir), resumen de pago y avance del trámite, y la
 ///   **agenda por día** de Mis ETS.
 class InicioScreen extends ConsumerWidget {
   const InicioScreen({super.key, this.onIrABuscar, this.onIrAGuia});
@@ -228,15 +228,15 @@ class InicioScreen extends ConsumerWidget {
           icono: Icons.warning_amber_rounded,
           fondo: esquema.errorContainer,
           color: esquema.onErrorContainer,
-          titulo: 'Horarios empalmados',
+          titulo: 'Mismo día y turno',
           detalle: '«${t.a.unidadAprendizaje}» y «${t.b.unidadAprendizaje}» '
-              'se cruzan. Cambia uno de los dos horarios.',
+              'caen el mismo día y turno. Cambia uno de los dos horarios.',
           onTap: () => _abrirDetalle(context, t.b),
         ),
       );
     }
 
-    // Antes de que pasen los exámenes, recordar los que faltan en SAES.
+    // Antes de que pasen los exámenes, recordar los que faltan de inscribir.
     final List<Examen> pendientes = resumen.sinRegistrar
         .where((Examen e) => e.fecha.isAfter(DateTime.now()))
         .toList();
@@ -249,9 +249,9 @@ class InicioScreen extends ConsumerWidget {
           fondo: esquema.secondaryContainer,
           color: esquema.onSecondaryContainer,
           titulo: n == 1
-              ? '1 ETS sin registrar en SAES'
-              : '$n ETS sin registrar en SAES',
-          detalle: 'Registro: ${convocatoria.fechasRegistroSaes}. '
+              ? '1 ETS sin inscribir'
+              : '$n ETS sin inscribir',
+          detalle: 'Inscripción en ventanilla: ${convocatoria.fechasRegistroSaes}. '
               'Marca tu avance dentro de cada examen.',
           onTap: () => _abrirDetalle(context, pendientes.first),
         ),

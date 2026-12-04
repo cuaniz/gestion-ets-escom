@@ -82,14 +82,21 @@ void main() {
     expect(r.sinRegistrar.map((Examen e) => e.id), <String>['b', 'c']);
   });
 
-  test('detecta traslapes (2 h de duración) y agrupa por día', () {
+  test('detecta traslapes (mismo día y turno) y agrupa por día', () {
     final ResumenMisEts r = calcular(<Examen>[
-      examenDePrueba(id: 'a', fecha: DateTime(2027, 1, 11, 9)),
-      examenDePrueba(id: 'b', fecha: DateTime(2027, 1, 11, 10)),
-      examenDePrueba(id: 'c', fecha: DateTime(2027, 1, 11, 11)),
-      examenDePrueba(id: 'd', fecha: DateTime(2027, 1, 12, 9)),
+      examenDePrueba(id: 'a', fecha: DateTime(2027, 1, 11, 8)),
+      examenDePrueba(id: 'b', fecha: DateTime(2027, 1, 11, 11)),
+      examenDePrueba(
+        id: 'c',
+        fecha: DateTime(2027, 1, 11, 16),
+        turno: Turno.vespertino,
+      ),
+      examenDePrueba(id: 'd', fecha: DateTime(2027, 1, 12, 8)),
     ]);
-    expect(r.traslapes, hasLength(2), reason: 'a↔b y b↔c; a y c no se empalman');
+    expect(r.traslapes, hasLength(1),
+        reason: 'a y b: mismo día y matutino; c es vespertino; d es otro día');
+    expect(r.traslapes.single.a.id, 'a');
+    expect(r.traslapes.single.b.id, 'b');
     expect(r.porDia, hasLength(2));
     expect(r.porDia.first.examenes, hasLength(3));
     expect(r.porDia.last.dia, DateTime(2027, 1, 12));

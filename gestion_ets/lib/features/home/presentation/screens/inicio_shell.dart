@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../agenda/presentation/providers/respaldo_provider.dart';
 import '../../../avisos/presentation/avisos_screen.dart';
 import '../../../ets_process/presentation/screens/guia_ets_screen.dart';
 import '../../../exams/presentation/screens/busqueda_screen.dart';
@@ -9,14 +11,14 @@ import 'inicio_screen.dart';
 /// Cascarón del **Módulo Público**: Inicio (resumen y agenda de Mis ETS),
 /// Buscador, Avisos oficiales, Guía ETS oficial del IPN/ESCOM y Mi Perfil, tras una barra de
 /// navegación inferior Material 3.
-class InicioShell extends StatefulWidget {
+class InicioShell extends ConsumerStatefulWidget {
   const InicioShell({super.key});
 
   @override
-  State<InicioShell> createState() => _InicioShellState();
+  ConsumerState<InicioShell> createState() => _InicioShellState();
 }
 
-class _InicioShellState extends State<InicioShell> {
+class _InicioShellState extends ConsumerState<InicioShell> {
   static const int _tabInicio = 0;
   static const int _tabBuscar = 1;
   static const int _tabGuia = 3;
@@ -29,6 +31,8 @@ class _InicioShellState extends State<InicioShell> {
 
   @override
   Widget build(BuildContext context) {
+    // Recupera / sube el respaldo de Mis ETS al entrar con una cuenta.
+    ref.watch(restauracionRespaldoProvider);
     final List<Widget> pantallas = <Widget>[
       InicioScreen(
         onIrABuscar: () => _cambiarTab(_tabBuscar),

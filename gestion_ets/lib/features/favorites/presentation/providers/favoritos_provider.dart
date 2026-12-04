@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/dependencias_providers.dart';
+import '../../../agenda/presentation/providers/respaldo_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/datasources/favoritos_local_datasource.dart';
 import '../../data/repositories/favoritos_repository_impl.dart';
@@ -56,6 +57,9 @@ class FavoritosExamenes
     state = const AsyncValue<Set<String>>.loading().copyWithPrevious(anterior);
     try {
       state = await AsyncValue.guard(guardar);
+      if (!state.hasError) {
+        ref.read(respaldoMisEtsProvider).subirCambios();
+      }
     } finally {
       link.close();
     }

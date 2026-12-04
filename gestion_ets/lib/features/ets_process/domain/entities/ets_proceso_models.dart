@@ -120,18 +120,24 @@ class ConvocatoriaEts {
   }
 }
 
-/// Estado individual del trámite de inscripción para un ETS agregado por el alumno.
+/// Estado del trámite de un ETS en **Mis ETS**, con los pasos del trámite
+/// presencial de ESCOM. Los nombres internos (`registradoSaes`, `validado`)
+/// se conservan para no perder lo que ya estaba guardado en el teléfono.
 enum PasoTramiteEts {
-  pendiente('Por registrar', 0),
+  pendiente('Por preparar', 0),
   pagado('Pagado', 1),
-  registradoSaes('En SAES', 2),
-  validado('Validado', 3),
-  presentado('Presentado', 4);
+  registradoSaes('Inscrito', 2),
+  validado('Verificado en SAES', 3),
+  presentado('Presentado', 4),
+  resultado('Con resultado', 5);
 
   const PasoTramiteEts(this.etiqueta, this.orden);
 
   final String etiqueta;
   final int orden;
+
+  /// `true` si ya se inscribió en ventanilla (o un paso posterior).
+  bool get estaInscrito => orden >= PasoTramiteEts.registradoSaes.orden;
 
   static PasoTramiteEts desdeNombre(String? valor) {
     return PasoTramiteEts.values.firstWhere(

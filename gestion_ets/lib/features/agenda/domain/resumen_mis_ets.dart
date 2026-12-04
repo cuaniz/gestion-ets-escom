@@ -3,7 +3,34 @@ import '../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../ets_process/domain/services/calculadora_ets.dart';
 import '../../exams/domain/entities/examen.dart';
 
-/// Dos ETS del alumno que se empalman en horario.
+/// `true` si dos ETS **caen el mismo día y en el mismo turno** (matutino o
+/// vespertino): así no se pueden presentar los dos.
+bool seTraslapan(Examen a, Examen b) =>
+    a.id != b.id &&
+    a.turno == b.turno &&
+    a.fecha.year == b.fecha.year &&
+    a.fecha.month == b.fecha.month &&
+    a.fecha.day == b.fecha.day;
+
+/// Texto de la cuenta regresiva al inicio de un examen:
+/// `Faltan 5 d 4 h`, `Faltan 3 h 20 min`, `Faltan 25 min` o `En curso`.
+String textoCuentaRegresiva(Duration falta) {
+  if (falta <= Duration.zero) {
+    return 'En curso';
+  }
+  final int dias = falta.inDays;
+  final int horas = falta.inHours % 24;
+  final int minutos = falta.inMinutes % 60;
+  if (dias > 0) {
+    return horas == 0 ? 'Faltan $dias d' : 'Faltan $dias d $horas h';
+  }
+  if (falta.inHours > 0) {
+    return minutos == 0 ? 'Faltan $horas h' : 'Faltan $horas h $minutos min';
+  }
+  return 'Faltan ${falta.inMinutes < 1 ? 1 : falta.inMinutes} min';
+}
+
+/// Dos ETS del alumno que caen el mismo día y turno.
 class TraslapeEts {
   const TraslapeEts(this.a, this.b);
 
@@ -61,7 +88,7 @@ class ResumenMisEts {
     for (final Examen e in ordenados) {
       final PasoTramiteEts paso =
           seguimientos[e.id]?.paso ?? PasoTramiteEts.pendiente;
-      if (paso.orden >= PasoTramiteEts.registradoSaes.orden) {
+      if (paso.estaInscrito) {
         registrados++;
       } else {
         sinRegistrar.add(e);
@@ -73,8 +100,7 @@ class ResumenMisEts {
       for (int j = i + 1; j < ordenados.length; j++) {
         final Examen a = ordenados[i];
         final Examen b = ordenados[j];
-        if (b.fecha.isBefore(a.fecha.add(duracion)) &&
-            a.fecha.isBefore(b.fecha.add(duracion))) {
+        if (seTraslapan(a, b)) {
           traslapes.add(TraslapeEts(a, b));
         }
       }
@@ -116,10 +142,10 @@ class ResumenMisEts {
 
   final double totalPago;
 
-  /// ETS con registro en SAES o un paso posterior.
+  /// ETS ya inscritos en ventanilla (o un paso posterior).
   final int registradosEnSaes;
 
-  /// ETS que aún no se registran en SAES (por registrar o solo pagados).
+  /// ETS que aún no se inscriben (por preparar o solo pagados).
   final List<Examen> sinRegistrar;
 
   final List<TraslapeEts> traslapes;
