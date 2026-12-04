@@ -5,10 +5,13 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/marca_ipn.dart';
+import '../../../agenda/domain/resumen_mis_ets.dart';
 import '../../../agenda/presentation/providers/agenda_provider.dart';
+import '../../../exams/domain/entities/examen.dart';
 import '../../domain/entities/ets_proceso_models.dart';
 import '../../domain/services/calculadora_ets.dart';
 import '../providers/ets_proceso_provider.dart';
+import '../widgets/tarjeta_verificador_elegibilidad.dart';
 import '../widgets/tarjetas_guia_ets.dart';
 
 /// **Guía ETS · ESCOM-IPN**: concentra la convocatoria vigente, la
@@ -35,9 +38,15 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
     // Descarga la guía publicada (una vez); mientras, se ve la copia guardada.
     ref.watch(sincronizacionGuiaProvider);
     final bool tieneSesion = ref.watch(idCuentaActivaProvider) != null;
-    final int misEtsCount =
-        ref.watch(ref.watch(agendaCuentaActivaProvider)).valueOrNull?.length ??
-            0;
+    final List<Examen> misEts =
+        ref.watch(ref.watch(agendaCuentaActivaProvider)).valueOrNull ??
+            const <Examen>[];
+    final int misEtsCount = misEts.length;
+    final bool hayTraslapes = <bool>[
+      for (int i = 0; i < misEts.length; i++)
+        for (int j = i + 1; j < misEts.length; j++)
+          seTraslapan(misEts[i], misEts[j]),
+    ].contains(true);
 
     if (!_sincronizadoInicial && misEtsCount > 0) {
       _sincronizadoInicial = true;
@@ -86,7 +95,11 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
             _tarjetaDocumentos(
                 context, guia.documentos, documentos, tieneSesion),
             const SizedBox(height: 16),
-            const TarjetaVerificadorReglamento(),
+            TarjetaVerificadorElegibilidad(
+              reglas: guia.elegibilidad,
+              documentos: guia.documentos,
+              hayTraslapes: hayTraslapes,
+            ),
             const SizedBox(height: 16),
             const TarjetaPreguntasFrecuentes(),
             const SizedBox(height: 16),

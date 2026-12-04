@@ -10,6 +10,7 @@ import '../../../bitacora/presentation/bitacora_screen.dart';
 import '../../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../../ets_process/domain/services/calculadora_ets.dart';
 import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
+import '../../../ets_process/presentation/screens/elegibilidad_admin_screen.dart';
 import '../../../ets_process/presentation/screens/guia_contenido_admin_screen.dart';
 import '../../../exams/domain/entities/examen.dart';
 import '../../../exams/presentation/providers/examen_admin_provider.dart';
@@ -247,6 +248,16 @@ class _Contenido extends ConsumerWidget {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ElegibilidadAdminScreen(),
+                ),
+              ),
+              icon: const Icon(Icons.fact_check_rounded),
+              label: const Text('Verificador de elegibilidad'),
             ),
           ],
         ),

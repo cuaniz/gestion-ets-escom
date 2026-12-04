@@ -1,4 +1,5 @@
 import '../../../../core/constants/app_constants.dart';
+import 'elegibilidad.dart';
 
 /// Información vigente de la convocatoria de ETS en **ESCOM · IPN**.
 ///
@@ -326,12 +327,14 @@ class GuiaTramite {
     required this.convocatoria,
     required this.pasos,
     required this.documentos,
+    required this.elegibilidad,
   });
 
   factory GuiaTramite.porDefecto() => GuiaTramite(
         convocatoria: ConvocatoriaEts.porDefecto(),
         pasos: ChecklistOficialEts.pasos,
         documentos: ChecklistOficialEts.documentos,
+        elegibilidad: ReglasElegibilidad.porDefecto(),
       );
 
   /// Lo que falte o venga vacío se toma de [GuiaTramite.porDefecto].
@@ -352,6 +355,7 @@ class GuiaTramite {
           : defecto.convocatoria,
       pasos: pasos.isEmpty ? defecto.pasos : pasos,
       documentos: documentos.isEmpty ? defecto.documentos : documentos,
+      elegibilidad: ReglasElegibilidad.fromJson(json['elegibilidad']),
     );
   }
 
@@ -359,21 +363,27 @@ class GuiaTramite {
   final List<PasoChecklistInfo> pasos;
   final List<DocumentoRequisito> documentos;
 
+  /// Preguntas y reglas del verificador de elegibilidad (F2.4).
+  final ReglasElegibilidad elegibilidad;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'convocatoria': convocatoria.toJson(),
         'pasos': pasos.map(pasoAJson).toList(),
         'documentos': documentos.map((DocumentoRequisito d) => d.toJson()).toList(),
+        'elegibilidad': elegibilidad.toJson(),
       };
 
   GuiaTramite copyWith({
     ConvocatoriaEts? convocatoria,
     List<PasoChecklistInfo>? pasos,
     List<DocumentoRequisito>? documentos,
+    ReglasElegibilidad? elegibilidad,
   }) =>
       GuiaTramite(
         convocatoria: convocatoria ?? this.convocatoria,
         pasos: pasos ?? this.pasos,
         documentos: documentos ?? this.documentos,
+        elegibilidad: elegibilidad ?? this.elegibilidad,
       );
 }
 

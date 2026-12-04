@@ -46,47 +46,6 @@ void main() {
     });
   });
 
-  group('CalculadoraEts · elegibilidad Reglamento IPN', () {
-    test('rechaza si no cursó previamente la materia', () {
-      final ResultadoElegibilidadEts res = CalculadoraEts.evaluarElegibilidad(
-        cursadaPreviamente: false,
-        inscritoODictamen: true,
-        sinTraslapes: true,
-      );
-      expect(res.esElegible, isFalse);
-      expect(res.titulo, contains('No procede'));
-    });
-
-    test('solicita dictamen COSIE o reinscripción si no está inscrito', () {
-      final ResultadoElegibilidadEts res = CalculadoraEts.evaluarElegibilidad(
-        cursadaPreviamente: true,
-        inscritoODictamen: false,
-        sinTraslapes: true,
-      );
-      expect(res.esElegible, isFalse);
-      expect(res.titulo, contains('dictamen'));
-    });
-
-    test('advierte ajuste de horario cuando existen traslapes', () {
-      final ResultadoElegibilidadEts res = CalculadoraEts.evaluarElegibilidad(
-        cursadaPreviamente: true,
-        inscritoODictamen: true,
-        sinTraslapes: false,
-      );
-      expect(res.esElegible, isFalse);
-      expect(res.titulo, contains('horarios'));
-    });
-
-    test('aprueba elegibilidad cuando cumple todas las condiciones', () {
-      final ResultadoElegibilidadEts res = CalculadoraEts.evaluarElegibilidad(
-        cursadaPreviamente: true,
-        inscritoODictamen: true,
-        sinTraslapes: true,
-      );
-      expect(res.esElegible, isTrue);
-    });
-  });
-
   group('Modelos de proceso ETS · serialización', () {
     test('ConvocatoriaEts round-trip JSON y tolerancia a campos vacíos', () {
       final ConvocatoriaEts original = ConvocatoriaEts.porDefecto().copyWith(

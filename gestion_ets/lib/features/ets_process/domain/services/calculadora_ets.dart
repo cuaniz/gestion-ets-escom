@@ -1,21 +1,5 @@
 import '../../../../core/constants/app_constants.dart';
 
-/// Resultado de evaluar si un estudiante cumple los requisitos reglamentarios
-/// básicos del IPN para presentar un ETS.
-class ResultadoElegibilidadEts {
-  const ResultadoElegibilidadEts({
-    required this.esElegible,
-    required this.titulo,
-    required this.detalle,
-    required this.recomendacion,
-  });
-
-  final bool esElegible;
-  final String titulo;
-  final String detalle;
-  final String recomendacion;
-}
-
 /// Lógica pura de dominio para cálculos y reglas de **ETS del IPN / ESCOM**.
 abstract final class CalculadoraEts {
   static final RegExp _regexBoleta = RegExp(r'^\d{10}$');
@@ -61,66 +45,4 @@ abstract final class CalculadoraEts {
   static bool estaAprobado(double? calificacion) =>
       calificacion != null &&
       calificacion >= AppConstants.calificacionMinimaAprobatoria;
-
-  /// Verifica los requisitos clave del **Reglamento General de Estudios del IPN**
-  /// (Art. 48 y disposiciones de COSIE / Gestión Escolar ESCOM).
-  static ResultadoElegibilidadEts evaluarElegibilidad({
-    required bool cursadaPreviamente,
-    required bool inscritoODictamen,
-    required bool sinTraslapes,
-  }) {
-    if (!cursadaPreviamente) {
-      return const ResultadoElegibilidadEts(
-        esElegible: false,
-        titulo: 'No procede presentar ETS',
-        detalle:
-            'De acuerdo con el Reglamento General de Estudios del IPN, no es '
-            'posible presentar a Título de Suficiencia una unidad de aprendizaje '
-            'que no hayas cursado previamente.',
-        recomendacion:
-            'Inscribe la materia de forma ordinaria en tu reinscripción o '
-            'consulta en Gestión Escolar de ESCOM tu trayectoria académica.',
-      );
-    }
-
-    if (!inscritoODictamen) {
-      return const ResultadoElegibilidadEts(
-        esElegible: false,
-        titulo: 'Requieres dictamen vigente o reinscripción',
-        detalle:
-            'Para inscribir ETS debes estar inscrito en el periodo escolar en '
-            'curso o contar con un dictamen vigente de la COSIE o del Consejo '
-            'General Consultivo (CGC).',
-        recomendacion:
-            'Verifica tu estatus en SAES o solicita orientación en Gestión '
-            'Escolar sobre el trámite de dictamen COSIE.',
-      );
-    }
-
-    if (!sinTraslapes) {
-      return const ResultadoElegibilidadEts(
-        esElegible: false,
-        titulo: 'Ajusta horarios antes de validar',
-        detalle:
-            'Tienes dos o más ETS que se empalman en el mismo horario. En SAES '
-            'no debes conservar exámenes traslapados.',
-        recomendacion:
-            'Cambia el turno (Matutino / Vespertino) de una de las materias '
-            'durante los días de registro o acude a Gestión Escolar para ajuste.',
-      );
-    }
-
-    return const ResultadoElegibilidadEts(
-      esElegible: true,
-      titulo: 'Cumples los requisitos principales para presentar ETS',
-      detalle:
-          'Puedes realizar el pago compactado de tus materias, registrarlas en '
-          'el SAES dentro de las fechas de la convocatoria y validar tus '
-          'comprobantes en ESCOM.',
-      recomendacion:
-          'Guarda tus materias en "Mis ETS" para calcular tu pago total, evitar '
-          'traslapes y recibir recordatorios.',
-    );
-  }
 }
-
