@@ -162,7 +162,8 @@ service cloud.firestore {
     }
 
     // Agrega el reporte de la propia cuenta (una sola vez) y calcula si se
-    // oculta, igual que `ocultoTrasReporte` en la app.
+    // oculta, igual que `ocultoTrasReporte` en la app. Sirve para tips y
+    // grupos de estudio (mismos campos).
     function reporteValido() {
       let uid = request.auth.uid;
       let antes = resource.data.reportantes;
@@ -176,13 +177,100 @@ service cloud.firestore {
              || (!resource.data.revisado && despues.size() >= 3));
     }
 
-    // El administrador oculta o muestra un tip; queda como revisado.
+    // El administrador oculta o muestra un tip o un grupo; queda revisado.
     function moderacionValida() {
       return esAdministrativo()
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['oculto', 'revisado'])
         && request.resource.data.oculto is bool
         && request.resource.data.revisado == true;
+    }
+
+    // Grupos de estudio (F3.2): por materia y periodo, con el enlace de un
+    // grupo externo (WhatsApp, Telegram o Discord). Cualquiera ve que existen,
+    // pero el enlace está en grupos/{id}/privado/enlace y solo lo leen las
+    // cuentas con sesión. Se moderan igual que los tips.
+    match /grupos/{grupo} {
+      allow read: if resource.data.oculto == false
+        || esAdministrativo()
+        || (autenticado() && resource.data.autor == request.auth.uid);
+
+      // El grupo y su enlace se crean juntos (en un mismo lote).
+      allow create: if autenticado() && grupoNuevoValido()
+        && existsAfter(/databases/$(database)/documents/grupos/$(grupo)/privado/enlace);
+
+      allow update: if autenticado()
+        && (miembroValido() || reporteValido() || moderacionValida());
+
+      allow delete: if autenticado()
+        && (resource.data.autor == request.auth.uid || esAdministrativo());
+
+      match /privado/{documento} {
+        allow read: if autenticado() && documento == 'enlace'
+          && (get(/databases/$(database)/documents/grupos/$(grupo)).data.oculto == false
+            || esAdministrativo()
+            || get(/databases/$(database)/documents/grupos/$(grupo)).data.autor
+                 == request.auth.uid);
+
+        // Solo al crear el grupo (no se puede cambiar después).
+        allow create: if autenticado() && documento == 'enlace'
+          && !exists(/databases/$(database)/documents/grupos/$(grupo))
+          && getAfter(/databases/$(database)/documents/grupos/$(grupo)).data.autor
+               == request.auth.uid
+          && request.resource.data.keys().hasOnly(['enlace'])
+          && enlaceGrupoValido(
+               request.resource.data.enlace,
+               getAfter(/databases/$(database)/documents/grupos/$(grupo)).data.plataforma);
+
+        allow update: if false;
+
+        allow delete: if autenticado()
+          && (get(/databases/$(database)/documents/grupos/$(grupo)).data.autor
+                == request.auth.uid
+            || esAdministrativo());
+      }
+    }
+
+    function grupoNuevoValido() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['materiaClave', 'materia', 'periodo', 'nombre',
+                               'descripcion', 'plataforma', 'autor', 'creadoEn',
+                               'miembros', 'reportantes', 'oculto', 'revisado'])
+        && d.autor == request.auth.uid
+        && d.materiaClave is string
+        && d.materiaClave.size() > 0 && d.materiaClave.size() <= 200
+        && d.materia is string && d.materia.size() <= 200
+        && d.periodo is string && d.periodo.size() > 0 && d.periodo.size() <= 20
+        && d.nombre is string && d.nombre.size() >= 3 && d.nombre.size() <= 80
+        && d.descripcion is string && d.descripcion.size() <= 300
+        && d.plataforma in ['whatsapp', 'telegram', 'discord']
+        && d.creadoEn == request.time
+        && d.miembros == [request.auth.uid] && d.reportantes == []
+        && d.oculto == false && d.revisado == false;
+    }
+
+    // Debe coincidir con `PlataformaGrupo` de la app.
+    function enlaceGrupoValido(enlace, plataforma) {
+      return enlace is string && enlace.size() <= 200
+        && ((plataforma == 'whatsapp'
+              && enlace.matches('https://chat[.]whatsapp[.]com/[^ ]+'))
+          || (plataforma == 'telegram' && enlace.matches('https://t[.]me/[^ ]+'))
+          || (plataforma == 'discord'
+              && enlace.matches('https://discord([.]gg|[.]com/invite)/[^ ]+')));
+    }
+
+    // Agrega o quita exactamente a la propia cuenta de los integrantes.
+    function miembroValido() {
+      let uid = request.auth.uid;
+      let antes = resource.data.miembros.toSet();
+      let despues = request.resource.data.miembros.toSet();
+      return request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['miembros'])
+        && request.resource.data.miembros.size() == despues.size()
+        && ((despues.difference(antes) == [uid].toSet()
+              && antes.difference(despues).size() == 0)
+          || (antes.difference(despues) == [uid].toSet()
+              && despues.difference(antes).size() == 0));
     }
 
     // Bitácora de ejecuciones del scraper: solo la consultan administradores.

@@ -23,6 +23,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 
 let entorno;
@@ -386,5 +387,143 @@ describe('tips por materia', () => {
     await assertSucceeds(deleteDoc(doc(como('ana', 'ana@example.test'), 'tips/t1')));
     await sembrar({});
     await assertSucceeds(deleteDoc(admin));
+  });
+});
+
+describe('grupos de estudio', () => {
+  const grupoNuevo = (autor, extra = {}) => ({
+    materiaClave: 'calculo',
+    materia: 'Cálculo',
+    periodo: '2026-2',
+    nombre: 'Repaso en las tardes',
+    descripcion: '',
+    plataforma: 'whatsapp',
+    autor,
+    creadoEn: serverTimestamp(),
+    miembros: [autor],
+    reportantes: [],
+    oculto: false,
+    revisado: false,
+    ...extra,
+  });
+
+  // Crea el grupo y su enlace en un lote, como la app.
+  const crear = (db, id, grupo, enlace = 'https://chat.whatsapp.com/AbC123') => {
+    const lote = writeBatch(db);
+    lote.set(doc(db, `grupos/${id}`), grupo);
+    if (enlace !== null) lote.set(doc(db, `grupos/${id}/privado/enlace`), { enlace });
+    return lote.commit();
+  };
+
+  const sembrar = (datos = {}) =>
+    entorno.withSecurityRulesDisabled(async (contexto) => {
+      const db = contexto.firestore();
+      await setDoc(doc(db, 'grupos/g1'), {
+        ...grupoNuevo('ana'),
+        creadoEn: Timestamp.now(),
+        ...datos,
+      });
+      await setDoc(doc(db, 'grupos/g1/privado/enlace'), {
+        enlace: 'https://chat.whatsapp.com/AbC123',
+      });
+    });
+
+  test('con cuenta se crea un grupo junto con su enlace', async () => {
+    const beto = como('beto', 'beto@example.test');
+    await assertSucceeds(crear(beto, 'g2', grupoNuevo('beto')));
+    await assertSucceeds(
+      crear(beto, 'g3', grupoNuevo('beto', { plataforma: 'discord' }), 'https://discord.gg/xyz'),
+    );
+    // Sin enlace, a nombre de otro o sin sesión: no.
+    await assertFails(crear(beto, 'g4', grupoNuevo('beto'), null));
+    await assertFails(crear(beto, 'g5', grupoNuevo('ana')));
+    await assertFails(
+      crear(entorno.unauthenticatedContext().firestore(), 'g6', grupoNuevo('beto')),
+    );
+  });
+
+  test('el enlace debe ser de la plataforma indicada', async () => {
+    const beto = como('beto', 'beto@example.test');
+    await assertFails(crear(beto, 'g2', grupoNuevo('beto'), 'https://sitio-raro.com/abc'));
+    await assertFails(crear(beto, 'g3', grupoNuevo('beto'), 'https://t.me/abc'));
+    await assertFails(crear(beto, 'g4', grupoNuevo('beto'), 'https://chat.whatsapp.com/'));
+    await assertFails(
+      crear(beto, 'g5', grupoNuevo('beto', { plataforma: 'facebook' }), 'https://facebook.com/x'),
+    );
+  });
+
+  test('no se crea con datos de más o inválidos', async () => {
+    const beto = como('beto', 'beto@example.test');
+    await assertFails(crear(beto, 'g2', grupoNuevo('beto', { miembros: ['beto', 'ana'] })));
+    await assertFails(crear(beto, 'g3', grupoNuevo('beto', { nombre: 'ab' })));
+    await assertFails(crear(beto, 'g4', grupoNuevo('beto', { periodo: '' })));
+    await assertFails(crear(beto, 'g5', grupoNuevo('beto', { oculto: true })));
+    await assertFails(crear(beto, 'g6', grupoNuevo('beto', { rol: 'administrador' })));
+  });
+
+  test('invitados ven el grupo, pero el enlace solo las cuentas con sesión', async () => {
+    await sembrar();
+    const invitado = entorno.unauthenticatedContext().firestore();
+    await assertSucceeds(getDoc(doc(invitado, 'grupos/g1')));
+    await assertFails(getDoc(doc(invitado, 'grupos/g1/privado/enlace')));
+    await assertSucceeds(getDoc(doc(como('beto', 'beto@example.test'), 'grupos/g1/privado/enlace')));
+    await assertSucceeds(
+      getDocs(query(collection(invitado, 'grupos'),
+        where('materiaClave', '==', 'calculo'), where('periodo', '==', '2026-2'),
+        where('oculto', '==', false))),
+    );
+  });
+
+  test('de un grupo oculto, el enlace solo lo ven el autor y el admin', async () => {
+    await sembrar({ oculto: true, reportantes: ['a', 'b', 'c'] });
+    await assertFails(getDoc(doc(como('beto', 'beto@example.test'), 'grupos/g1')));
+    await assertFails(getDoc(doc(como('beto', 'beto@example.test'), 'grupos/g1/privado/enlace')));
+    await assertSucceeds(getDoc(doc(como('ana', 'ana@example.test'), 'grupos/g1/privado/enlace')));
+    await assertSucceeds(getDoc(doc(como('admin', 'admin@example.test'), 'grupos/g1/privado/enlace')));
+  });
+
+  test('el enlace no se puede cambiar después', async () => {
+    await sembrar();
+    await assertFails(
+      setDoc(doc(como('ana', 'ana@example.test'), 'grupos/g1/privado/enlace'), {
+        enlace: 'https://chat.whatsapp.com/Otro',
+      }),
+    );
+  });
+
+  test('cada cuenta se une o se sale solo a sí misma', async () => {
+    await sembrar();
+    const t = doc(como('beto', 'beto@example.test'), 'grupos/g1');
+    await assertSucceeds(updateDoc(t, { miembros: arrayUnion('beto') }));
+    await assertSucceeds(updateDoc(t, { miembros: arrayRemove('beto') }));
+    await assertFails(updateDoc(t, { miembros: arrayUnion('carla') }));
+    await assertFails(updateDoc(t, { miembros: arrayRemove('ana') }));
+    await assertFails(updateDoc(t, { miembros: arrayUnion('beto'), nombre: 'Otro nombre' }));
+  });
+
+  test('reportes y moderación funcionan igual que en los tips', async () => {
+    await sembrar({ reportantes: ['carla', 'dani'] });
+    const t = doc(como('beto', 'beto@example.test'), 'grupos/g1');
+    await assertFails(updateDoc(t, { reportantes: ['carla', 'dani', 'beto'], oculto: false }));
+    await assertSucceeds(updateDoc(t, { reportantes: ['carla', 'dani', 'beto'], oculto: true }));
+
+    await assertFails(updateDoc(t, { oculto: false, revisado: true }));
+    await assertSucceeds(
+      updateDoc(doc(como('admin', 'admin@example.test'), 'grupos/g1'), { oculto: false, revisado: true }),
+    );
+  });
+
+  test('borran el grupo y su enlace el autor o el admin', async () => {
+    await sembrar();
+    const borrar = (db) => {
+      const lote = writeBatch(db);
+      lote.delete(doc(db, 'grupos/g1/privado/enlace'));
+      lote.delete(doc(db, 'grupos/g1'));
+      return lote.commit();
+    };
+    await assertFails(borrar(como('beto', 'beto@example.test')));
+    await assertSucceeds(borrar(como('ana', 'ana@example.test')));
+    await sembrar();
+    await assertSucceeds(borrar(como('admin', 'admin@example.test')));
   });
 });

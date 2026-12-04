@@ -20,6 +20,7 @@ import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
 import '../../../export/domain/calendario_telefono_service.dart';
 import '../../../export/domain/ics_export_service.dart';
 import '../../../plan_estudio/presentation/tarjeta_plan_estudio.dart';
+import '../../../grupos/presentation/tarjeta_grupos_estudio.dart';
 import '../../../tips/presentation/tarjeta_tips_materia.dart';
 import '../widgets/tarjeta_historial_cambios.dart';
 import '../../../favorites/presentation/providers/favoritos_provider.dart';
@@ -139,6 +140,14 @@ class _Contenido extends ConsumerWidget {
         SeccionMaterialProfesor(examen: examen),
         const SizedBox(height: 16),
         TarjetaTipsMateria(materia: examen.unidadAprendizaje),
+        // Los grupos son por periodo; los ETS de ejemplo no tienen periodo.
+        if (examen.periodo.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 16),
+          TarjetaGruposEstudio(
+            materia: examen.unidadAprendizaje,
+            periodo: examen.periodo,
+          ),
+        ],
         const SizedBox(height: 16),
         _seccionAcciones(
           context,

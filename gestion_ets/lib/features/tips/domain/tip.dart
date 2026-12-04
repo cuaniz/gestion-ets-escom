@@ -1,3 +1,5 @@
+export '../../../core/moderacion/reportes.dart';
+
 /// **Tips por materia (F3.1).** Consejos que escriben los alumnos sobre una
 /// materia ("estudia los ejercicios de la guía", "el profe pide proyecto",
 /// etc.).
@@ -76,10 +78,6 @@ class Tip {
       );
 }
 
-/// Reportes de cuentas distintas con los que un tip se oculta solo.
-/// Debe coincidir con `firestore.rules` (función `ocultoTrasReporte`).
-const int umbralReportes = 3;
-
 /// Largo mínimo y máximo del texto de un tip (también en `firestore.rules`).
 const int largoMinimoTip = 10;
 const int largoMaximoTip = 1000;
@@ -115,16 +113,6 @@ String? validarTextoTip(String texto) {
   }
   return null;
 }
-
-/// `true` si, después de un reporte que deja [reportes] reportes, el tip
-/// debe quedar oculto. Uno revisado por el administrador ya no se oculta
-/// solo.
-bool ocultoTrasReporte({
-  required bool ocultoAntes,
-  required bool revisado,
-  required int reportes,
-}) =>
-    ocultoAntes || (!revisado && reportes >= umbralReportes);
 
 /// Orden para los alumnos: los más útiles primero y, si empatan, los más
 /// recientes.

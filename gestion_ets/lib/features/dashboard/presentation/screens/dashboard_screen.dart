@@ -14,7 +14,7 @@ import '../../../ets_process/presentation/screens/elegibilidad_admin_screen.dart
 import '../../../ets_process/presentation/screens/guia_contenido_admin_screen.dart';
 import '../../../exams/domain/entities/examen.dart';
 import '../../../exams/presentation/providers/examen_admin_provider.dart';
-import '../../../tips/presentation/tips_moderacion_screen.dart';
+import '../../../moderacion/moderacion_screen.dart';
 import '../../domain/estadisticas_dashboard.dart';
 import '../providers/dashboard_provider.dart';
 import '../widgets/barra_estadistica.dart';
@@ -264,11 +264,11 @@ class _Contenido extends ConsumerWidget {
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => const TipsModeracionScreen(),
+                  builder: (_) => const ModeracionScreen(),
                 ),
               ),
               icon: const Icon(Icons.flag_outlined),
-              label: const Text('Tips reportados'),
+              label: const Text('Reportes (tips y grupos)'),
             ),
           ],
         ),

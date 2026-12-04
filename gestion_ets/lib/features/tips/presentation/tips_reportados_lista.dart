@@ -8,40 +8,37 @@ import '../../../core/widgets/loading_view.dart';
 import '../domain/tip.dart';
 import 'tips_provider.dart';
 
-/// Panel → **Tips reportados**: el administrador revisa los tips que los
-/// alumnos reportaron y decide si se muestran, se ocultan o se borran.
-class TipsModeracionScreen extends ConsumerWidget {
-  const TipsModeracionScreen({super.key});
+/// Pestaña **Tips** de Panel → Reportes: el administrador revisa los tips
+/// que los alumnos reportaron y decide si se muestran, se ocultan o se
+/// borran.
+class TipsReportadosLista extends ConsumerWidget {
+  const TipsReportadosLista({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<List<Tip>> tips = ref.watch(tipsReportadosProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tips reportados')),
-      body: tips.when(
-        loading: () => const LoadingView(mensaje: 'Cargando tips…'),
-        error: (Object error, StackTrace _) => ErrorView(
-          mensaje: error is Failure
-              ? error.message
-              : 'No fue posible cargar los tips',
-          onReintentar: () => ref.invalidate(tipsReportadosProvider),
-        ),
-        data: (List<Tip> lista) => RefreshIndicator(
-          onRefresh: () => ref.refresh(tipsReportadosProvider.future),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            children: <Widget>[
-              if (lista.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text(
-                    'No hay tips reportados.',
-                    textAlign: TextAlign.center,
-                  ),
+    return tips.when(
+      loading: () => const LoadingView(mensaje: 'Cargando tips…'),
+      error: (Object error, StackTrace _) => ErrorView(
+        mensaje:
+            error is Failure ? error.message : 'No fue posible cargar los tips',
+        onReintentar: () => ref.invalidate(tipsReportadosProvider),
+      ),
+      data: (List<Tip> lista) => RefreshIndicator(
+        onRefresh: () => ref.refresh(tipsReportadosProvider.future),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: <Widget>[
+            if (lista.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Text(
+                  'No hay tips reportados.',
+                  textAlign: TextAlign.center,
                 ),
-              for (final Tip t in lista) _TarjetaModeracion(tip: t),
-            ],
-          ),
+              ),
+            for (final Tip t in lista) _TarjetaModeracion(tip: t),
+          ],
         ),
       ),
     );
@@ -55,7 +52,9 @@ class _TarjetaModeracion extends ConsumerWidget {
 
   String get _estado {
     if (tip.oculto) {
-      return tip.revisado ? 'Oculto por ti' : 'Oculto por reportes · sin revisar';
+      return tip.revisado
+          ? 'Oculto por ti'
+          : 'Oculto por reportes · sin revisar';
     }
     return tip.revisado ? 'Visible · revisado' : 'Visible';
   }
@@ -73,7 +72,8 @@ class _TarjetaModeracion extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(tip.materia, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(tip.materia,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(tip.texto),
             const SizedBox(height: 6),
@@ -125,7 +125,9 @@ class _TarjetaModeracion extends ConsumerWidget {
     required bool oculto,
   }) async {
     try {
-      await ref.read(tipsReportadosProvider.notifier).moderar(tip, oculto: oculto);
+      await ref
+          .read(tipsReportadosProvider.notifier)
+          .moderar(tip, oculto: oculto);
     } on Failure catch (f) {
       if (context.mounted) mostrarErrorEnSnackbar(context, f);
     }

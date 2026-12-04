@@ -6,7 +6,7 @@ import 'package:gestion_ets/core/error/failures.dart';
 import 'package:gestion_ets/features/tips/data/tips_firestore_repository.dart';
 import 'package:gestion_ets/features/tips/domain/tip.dart';
 import 'package:gestion_ets/features/tips/presentation/tips_materia_screen.dart';
-import 'package:gestion_ets/features/tips/presentation/tips_moderacion_screen.dart';
+import 'package:gestion_ets/features/tips/presentation/tips_reportados_lista.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 Tip tip({
@@ -234,7 +234,7 @@ void main() {
     final _RepoFalso repo = _RepoFalso(uid: 'admin')
       ..tips['t1'] = tip(reportantes: <String>['a', 'b', 'c'], oculto: true)
       ..tips['t2'] = tip(id: 't2', texto: 'Sin reportes, no aparece.');
-    await _abrir(tester, repo, const TipsModeracionScreen());
+    await _abrir(tester, repo, const Scaffold(body: TipsReportadosLista()));
 
     expect(find.text('Oculto por reportes · sin revisar'), findsOneWidget);
     expect(find.text('Sin reportes, no aparece.'), findsNothing);
