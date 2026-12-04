@@ -3,23 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/dependencias_providers.dart';
-import '../../../../core/error/failures.dart';
 import '../../domain/entities/carrera.dart';
 import '../../domain/entities/salon.dart';
 import '../../domain/repositories/catalogo_repository.dart';
-
-/// Sincronización de catálogos con el backend. Se ejecuta una sola vez
-/// mientras la app está abierta (igual que la de exámenes); las consultas
-/// leen siempre la caché local. Devuelve `null` si no hubo conexión.
-final FutureProvider<DateTime?> sincronizacionCatalogosProvider =
-    FutureProvider<DateTime?>((Ref ref) async {
-  try {
-    await ref.read(catalogoRepositoryProvider).sincronizar();
-    return DateTime.now();
-  } on Failure {
-    return null;
-  }
-});
 
 /// Catálogo de Carreras — consultado por el buscador público (filtros) y
 /// administrado (alta/edición/baja) desde el panel administrativo.
@@ -34,7 +20,6 @@ class CarrerasCatalogo extends AutoDisposeAsyncNotifier<List<Carrera>> {
 
   @override
   FutureOr<List<Carrera>> build() {
-    ref.watch(sincronizacionCatalogosProvider);
     return ref.watch(catalogoRepositoryProvider).obtenerCarreras();
   }
 
@@ -71,7 +56,6 @@ class SalonesCatalogo extends AutoDisposeAsyncNotifier<List<Salon>> {
 
   @override
   FutureOr<List<Salon>> build() {
-    ref.watch(sincronizacionCatalogosProvider);
     return ref.watch(catalogoRepositoryProvider).obtenerSalones();
   }
 

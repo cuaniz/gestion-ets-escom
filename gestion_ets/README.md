@@ -64,20 +64,12 @@ flutter analyze
 flutter test
 ```
 
-Por defecto, la app intenta sincronizar con `https://api.gestionets.escom.ipn.mx/v1`.
-Para usar otro backend, indícalo al compilar:
-
-```powershell
-flutter run --dart-define=API_BASE_URL=https://mi-servidor/v1
-```
-
 ## Cómo funciona
 
 - **Offline-first.** Todo se guarda en SQLite (`sqflite`) dentro del teléfono.
-  Las pantallas leen siempre de esa base local. La sincronización con el
-  backend se hace una vez al abrir la app y al jalar para refrescar. Si no hay
-  conexión, los cambios del administrador quedan en una cola de pendientes y
-  se suben en la siguiente sincronización.
+  Las pantallas leen siempre de esa base local. El calendario oficial se
+  descarga de Firestore una vez al abrir la app y al jalar para refrescar; si
+  no hay conexión, se sigue usando la última copia guardada.
 - **Clean Architecture por funcionalidad.** Cada carpeta de `lib/features/`
   tiene tres capas:
   - `domain`: entidades, reglas y casos de uso, en Dart puro.

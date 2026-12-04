@@ -15,12 +15,10 @@ import '../../features/avisos/domain/repositories/avisos_repository.dart';
 import '../../features/bitacora/data/bitacora_repository_impl.dart';
 import '../../features/bitacora/domain/registro_bitacora.dart';
 import '../../features/catalogs/data/datasources/catalogo_local_datasource.dart';
-import '../../features/catalogs/data/datasources/catalogo_remote_datasource.dart';
 import '../../features/catalogs/data/repositories/catalogo_repository_impl.dart';
 import '../../features/catalogs/domain/repositories/catalogo_repository.dart';
 import '../../features/exams/data/datasources/calendario_firestore_datasource.dart';
 import '../../features/exams/data/datasources/examen_local_datasource.dart';
-import '../../features/exams/data/datasources/examen_remote_datasource.dart';
 import '../../features/exams/data/repositories/calendario_admin_repository_impl.dart';
 import '../../features/exams/data/repositories/examen_repository_impl.dart';
 import '../../features/exams/domain/repositories/calendario_admin_repository.dart';
@@ -32,7 +30,6 @@ import '../../features/notifications/domain/notificacion_service.dart';
 import '../local/app_database.dart';
 import '../local/seed/sembrador_datos.dart';
 import '../media/media_picker_service.dart';
-import '../network/api_client.dart';
 import '../security/jwt_token_service.dart';
 import '../security/secure_storage_service.dart';
 
@@ -51,11 +48,6 @@ Future<void> inicializarDependencias() async {
     () => JwtTokenService(sl<SecureStorageService>()),
   );
   sl.registerLazySingleton<MediaPickerService>(NativeMediaPickerService.new);
-  sl.registerLazySingleton<ApiClient>(
-    () => ApiClient(
-      proveedorToken: () => sl<JwtTokenService>().obtenerTokenValido(),
-    ),
-  );
   sl.registerLazySingleton<AppDatabase>(() => AppDatabase.instancia);
   sl.registerLazySingleton<NotificacionService>(NotificacionService.new);
 
@@ -89,13 +81,12 @@ Future<void> inicializarDependencias() async {
   );
 
   // --- Feature: exams ---
-  sl.registerLazySingleton<ExamenRemoteDataSource>(() => ExamenRemoteDataSource(sl()));
   sl.registerLazySingleton<ExamenLocalDataSource>(() => ExamenLocalDataSource(sl()));
   sl.registerLazySingleton<CalendarioOficialDataSource>(
     CalendarioFirestoreDataSource.new,
   );
   sl.registerLazySingleton<ExamenRepository>(
-    () => ExamenRepositoryImpl(remoto: sl(), local: sl(), calendario: sl()),
+    () => ExamenRepositoryImpl(local: sl(), calendario: sl()),
   );
 
   sl.registerLazySingleton<CalendarioAdminRepository>(
@@ -112,10 +103,9 @@ Future<void> inicializarDependencias() async {
   sl.registerLazySingleton<BitacoraRepository>(BitacoraRepositoryImpl.new);
 
   // --- Feature: catalogs ---
-  sl.registerLazySingleton<CatalogoRemoteDataSource>(() => CatalogoRemoteDataSource(sl()));
   sl.registerLazySingleton<CatalogoLocalDataSource>(() => CatalogoLocalDataSource(sl()));
   sl.registerLazySingleton<CatalogoRepository>(
-    () => CatalogoRepositoryImpl(remoto: sl(), local: sl()),
+    () => CatalogoRepositoryImpl(local: sl()),
   );
 
   // --- Calendario y trámite ETS ---

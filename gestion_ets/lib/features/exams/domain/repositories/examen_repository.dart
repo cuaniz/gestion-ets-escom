@@ -66,10 +66,9 @@ class FiltrosExamen {
 
 /// Contrato de la capa de dominio para acceder a la oferta de exámenes.
 ///
-/// La implementación concreta (capa de datos) decide cómo combinar el
-/// backend remoto con la caché local de sqflite para ofrecer una
-/// experiencia *offline-first*: las consultas leen siempre la caché local y
-/// [sincronizar] la actualiza desde el servidor cuando hay conexión.
+/// Es *offline-first*: las consultas leen siempre la caché local de sqflite
+/// y [sincronizar] la actualiza con el calendario oficial cuando hay
+/// conexión. Los exámenes no se crean ni se borran desde la app.
 abstract interface class ExamenRepository {
   /// Lista la oferta de exámenes aplicando [filtros] (búsqueda inteligente).
   /// Consulta solo la caché local; la red se usa en [sincronizar].
@@ -81,15 +80,6 @@ abstract interface class ExamenRepository {
 
   Future<Examen> obtenerPorId(String id);
 
-  /// Alta de un nuevo examen en la oferta (CRUD administrativo).
-  Future<Examen> crear(Examen examen);
-
-  /// Modificación de un examen existente (CRUD administrativo).
-  Future<Examen> actualizar(Examen examen);
-
-  /// Baja de un examen de la oferta (CRUD administrativo).
-  Future<void> eliminar(String id);
-
-  /// Fuerza la sincronización del backend hacia la caché local.
+  /// Descarga el calendario oficial y reemplaza la caché local.
   Future<void> sincronizar();
 }

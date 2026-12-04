@@ -25,12 +25,6 @@ class _ExamenRepoFake implements ExamenRepository {
   Future<Examen> obtenerPorId(String id) async =>
       _resultado.firstWhere((Examen e) => e.id == id);
   @override
-  Future<Examen> crear(Examen examen) async => examen;
-  @override
-  Future<Examen> actualizar(Examen examen) async => examen;
-  @override
-  Future<void> eliminar(String id) async {}
-  @override
   Future<void> sincronizar() async {}
 }
 

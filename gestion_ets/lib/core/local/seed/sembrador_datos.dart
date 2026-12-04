@@ -45,9 +45,7 @@ class SembradorDatos {
       ...generarExamenes(),
       _examenDePruebaRecordatorio(),
     ];
-    // `aplicarSincronizados` (y no `reemplazarTodo`) para no borrar las altas,
-    // cambios o bajas hechas sin conexión que siguen en la cola de sincronización.
-    await _examenLocal.aplicarSincronizados(examenes);
+    await _examenLocal.reemplazarTodo(examenes);
 
     await _prefs.setString(
       AppConstants.prefVersionSemilla,

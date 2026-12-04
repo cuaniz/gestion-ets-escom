@@ -1,36 +1,18 @@
-/// Constantes globales de la aplicación: backend configurable por entorno,
-/// base de datos local, llaves de almacenamiento y parámetros oficiales del
-/// proceso ETS IPN-ESCOM.
+/// Constantes globales de la aplicación: base de datos local, llaves de
+/// almacenamiento y parámetros oficiales del proceso ETS IPN-ESCOM.
 ///
 /// Por seguridad (RNF2), no se almacenan credenciales ni llaves API en código
 /// duro dentro de este archivo.
 class AppConstants {
   const AppConstants._();
 
-  // --- Backend (API REST · HTTPS obligatorio) ---
-  // Se puede configurar en tiempo de compilación con `--dart-define=API_BASE_URL=...`.
-  static const String apiBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'https://api.gestionets.escom.ipn.mx/v1',
-  );
-
-  static const String endpointExamenes = '/examenes';
-  static const String endpointCarreras = '/carreras';
-  static const String endpointSalones = '/salones';
-  static const String endpointLogin = '/auth/login';
-  static const String endpointRegistro = '/auth/register';
-  static const String endpointRecuperar = '/auth/recover';
-  static const String endpointPerfil = '/auth/profile';
-
-  static const Duration connectTimeout = Duration(seconds: 10);
-  static const Duration receiveTimeout = Duration(seconds: 15);
-
   // --- Base de datos local (sqflite) — caché offline-first ---
   static const String databaseName = 'gestion_ets.db';
   // v2: agrega la tabla `eventos_agenda` (calendario personal del usuario).
   // v3: agrega `tipo_periodo`, `academia` e `indicaciones` a `examenes`.
   // v4: agrega la tabla `usuarios` (registro, perfil y recuperación offline).
-  // v5: agrega `estado_sync` a `examenes` (cola de cambios pendientes offline).
+  // v5: agrega `estado_sync` a `examenes` (cola de cambios pendientes offline;
+  //     ya no se usa, se conserva para no migrar la tabla).
   // v6: agrega `proyecto_url`, `guia_url` y `nota_profesor` (material del profesor).
   // v7: agrega `plan`, `periodo`, `coordinador_correo`, `salon_anterior`,
   //     `requiere_proyecto` y `requiere_correo` (calendario oficial).

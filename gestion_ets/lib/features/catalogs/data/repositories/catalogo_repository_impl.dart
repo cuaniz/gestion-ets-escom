@@ -3,147 +3,64 @@ import '../../domain/entities/carrera.dart';
 import '../../domain/entities/salon.dart';
 import '../../domain/repositories/catalogo_repository.dart';
 import '../datasources/catalogo_local_datasource.dart';
-import '../datasources/catalogo_remote_datasource.dart';
 import '../models/carrera_model.dart';
 import '../models/salon_model.dart';
 
-/// Implementación *offline-first* de [CatalogoRepository]: las operaciones
-/// de escritura (alta/edición/baja) requieren backend disponible — son
-/// responsabilidad exclusiva del Módulo Administrativo — y, una vez
-/// confirmadas, se reflejan en la caché local para que el buscador público
-/// pueda seguir consultándolas sin conexión.
+/// Implementación de [CatalogoRepository] guardada en el teléfono (sqflite).
+///
+/// Los catálogos se siembran con los datos de la ESCOM y el administrador
+/// los ajusta desde el Panel → Catálogos. No hay servidor: todo se lee y se
+/// guarda en la base local.
 class CatalogoRepositoryImpl implements CatalogoRepository {
-  const CatalogoRepositoryImpl({
-    required CatalogoRemoteDataSource remoto,
-    required CatalogoLocalDataSource local,
-  })  : _remoto = remoto,
-        _local = local;
+  const CatalogoRepositoryImpl({required CatalogoLocalDataSource local})
+      : _local = local;
 
-  final CatalogoRemoteDataSource _remoto;
   final CatalogoLocalDataSource _local;
 
   @override
-  Future<List<Carrera>> obtenerCarreras() async {
-    // Solo caché local; la red se usa en [sincronizar].
-    try {
-      return await _local.obtenerCarreras();
-    } on Exception catch (error) {
-      throw mapearAFailure(error);
-    }
-  }
+  Future<List<Carrera>> obtenerCarreras() =>
+      _protegido(_local.obtenerCarreras);
 
   @override
-  Future<Carrera> crearCarrera(Carrera carrera) async {
-    final CarreraModel modelo = CarreraModel.desdeEntidad(carrera);
-    try {
-      final CarreraModel creada = await _remoto.crearCarrera(modelo);
-      await _local.guardarCarrera(creada);
-      return creada;
-    } on Exception {
-      // Sin backend disponible: se persiste localmente (modo demo offline).
-      return _persistirCarreraLocal(modelo);
-    }
-  }
+  Future<Carrera> crearCarrera(Carrera carrera) => _guardarCarrera(carrera);
 
   @override
-  Future<Carrera> actualizarCarrera(Carrera carrera) async {
-    final CarreraModel modelo = CarreraModel.desdeEntidad(carrera);
-    try {
-      final CarreraModel actualizada = await _remoto.actualizarCarrera(modelo);
-      await _local.guardarCarrera(actualizada);
-      return actualizada;
-    } on Exception {
-      return _persistirCarreraLocal(modelo);
-    }
-  }
+  Future<Carrera> actualizarCarrera(Carrera carrera) =>
+      _guardarCarrera(carrera);
 
   @override
-  Future<void> eliminarCarrera(String id) async {
-    try {
-      await _remoto.eliminarCarrera(id);
-      await _local.eliminarCarrera(id);
-    } on Exception {
-      try {
-        await _local.eliminarCarrera(id);
-      } on Exception catch (error) {
-        throw mapearAFailure(error);
-      }
-    }
-  }
+  Future<void> eliminarCarrera(String id) =>
+      _protegido(() => _local.eliminarCarrera(id));
 
-  Future<Carrera> _persistirCarreraLocal(CarreraModel modelo) async {
-    try {
-      await _local.guardarCarrera(modelo);
-      return modelo;
-    } on Exception catch (error) {
-      throw mapearAFailure(error);
-    }
-  }
+  Future<Carrera> _guardarCarrera(Carrera carrera) => _protegido(() async {
+        final CarreraModel modelo = CarreraModel.desdeEntidad(carrera);
+        await _local.guardarCarrera(modelo);
+        return modelo;
+      });
 
   @override
-  Future<List<Salon>> obtenerSalones() async {
-    // Solo caché local; la red se usa en [sincronizar].
-    try {
-      return await _local.obtenerSalones();
-    } on Exception catch (error) {
-      throw mapearAFailure(error);
-    }
-  }
+  Future<List<Salon>> obtenerSalones() => _protegido(_local.obtenerSalones);
 
   @override
-  Future<Salon> crearSalon(Salon salon) async {
-    final SalonModel modelo = SalonModel.desdeEntidad(salon);
-    try {
-      final SalonModel creado = await _remoto.crearSalon(modelo);
-      await _local.guardarSalon(creado);
-      return creado;
-    } on Exception {
-      return _persistirSalonLocal(modelo);
-    }
-  }
+  Future<Salon> crearSalon(Salon salon) => _guardarSalon(salon);
 
   @override
-  Future<Salon> actualizarSalon(Salon salon) async {
-    final SalonModel modelo = SalonModel.desdeEntidad(salon);
-    try {
-      final SalonModel actualizado = await _remoto.actualizarSalon(modelo);
-      await _local.guardarSalon(actualizado);
-      return actualizado;
-    } on Exception {
-      return _persistirSalonLocal(modelo);
-    }
-  }
+  Future<Salon> actualizarSalon(Salon salon) => _guardarSalon(salon);
 
   @override
-  Future<void> eliminarSalon(String id) async {
-    try {
-      await _remoto.eliminarSalon(id);
-      await _local.eliminarSalon(id);
-    } on Exception {
-      try {
-        await _local.eliminarSalon(id);
-      } on Exception catch (error) {
-        throw mapearAFailure(error);
-      }
-    }
-  }
+  Future<void> eliminarSalon(String id) =>
+      _protegido(() => _local.eliminarSalon(id));
 
-  Future<Salon> _persistirSalonLocal(SalonModel modelo) async {
-    try {
-      await _local.guardarSalon(modelo);
-      return modelo;
-    } on Exception catch (error) {
-      throw mapearAFailure(error);
-    }
-  }
+  Future<Salon> _guardarSalon(Salon salon) => _protegido(() async {
+        final SalonModel modelo = SalonModel.desdeEntidad(salon);
+        await _local.guardarSalon(modelo);
+        return modelo;
+      });
 
-  @override
-  Future<void> sincronizar() async {
+  /// Ejecuta [operacion] y traduce los errores de la base local a `Failure`.
+  Future<T> _protegido<T>(Future<T> Function() operacion) async {
     try {
-      final List<CarreraModel> carreras = await _remoto.obtenerCarreras();
-      final List<SalonModel> salones = await _remoto.obtenerSalones();
-      await _local.reemplazarCarreras(carreras);
-      await _local.reemplazarSalones(salones);
+      return await operacion();
     } on Exception catch (error) {
       throw mapearAFailure(error);
     }

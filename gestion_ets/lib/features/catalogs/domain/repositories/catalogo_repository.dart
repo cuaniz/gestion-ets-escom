@@ -3,7 +3,7 @@ import '../entities/salon.dart';
 
 /// Contrato de la capa de dominio para administrar los catálogos de
 /// **Carreras** y **Edificios/Salones** (Módulo Administrativo →
-/// Gestión de Catálogos).
+/// Gestión de Catálogos). Se guardan en el teléfono.
 abstract interface class CatalogoRepository {
   Future<List<Carrera>> obtenerCarreras();
 
@@ -20,7 +20,4 @@ abstract interface class CatalogoRepository {
   Future<Salon> actualizarSalon(Salon salon);
 
   Future<void> eliminarSalon(String id);
-
-  /// Sincroniza ambos catálogos desde el backend hacia la caché local.
-  Future<void> sincronizar();
 }
