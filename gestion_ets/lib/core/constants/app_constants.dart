@@ -77,6 +77,8 @@ class AppConstants {
   static const String prefAvisarFechasClave = 'avisar_fechas_clave';
   static const String prefAvisosVistos = 'avisos_vistos';
   static const String prefRecordatoriosFechasClave = 'recordatorios_fechas_clave';
+  static const String prefMisDocumentos = 'mis_documentos';
+  static const String prefDiaExamenMostrado = 'dia_examen_mostrado';
 
   // --- Catálogos y reglas del dominio ETS IPN / ESCOM ---
   static const List<String> turnos = <String>['Matutino', 'Vespertino'];

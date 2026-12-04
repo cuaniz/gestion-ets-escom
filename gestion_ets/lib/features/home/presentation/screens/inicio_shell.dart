@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/di/dependencias_providers.dart';
+import '../../../agenda/presentation/providers/agenda_provider.dart';
+import '../../../agenda/presentation/providers/dia_examen_provider.dart';
 import '../../../agenda/presentation/providers/respaldo_provider.dart';
+import '../../../agenda/presentation/screens/dia_examen_screen.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../exams/domain/entities/examen.dart';
 import '../../../notifications/presentation/providers/revision_avisos_provider.dart';
 import '../../../avisos/presentation/avisos_screen.dart';
 import '../../../ets_process/presentation/screens/guia_ets_screen.dart';
@@ -26,6 +32,24 @@ class _InicioShellState extends ConsumerState<InicioShell> {
 
   int _indiceSeleccionado = _tabInicio;
 
+  /// Cuenta para la que ya se revisó si hoy hay ETS.
+  String? _revisadoPara;
+
+  /// El día de un ETS abre sola la pantalla del examen (una vez al día).
+  Future<void> _revisarDiaExamen(String cuentaId, List<Examen> misEts) async {
+    final bool abrir = await abrirDiaExamenHoy(
+      local: ref.read(etsProcesoLocalDataSourceProvider),
+      cuentaId: cuentaId,
+      examenes: misEts,
+      ahora: DateTime.now(),
+    );
+    if (abrir && mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const DiaExamenScreen()),
+      );
+    }
+  }
+
   void _cambiarTab(int indice) {
     setState(() => _indiceSeleccionado = indice);
   }
@@ -36,6 +60,15 @@ class _InicioShellState extends ConsumerState<InicioShell> {
     ref.watch(restauracionRespaldoProvider);
     // Avisos nuevos y recordatorios de fechas clave (al abrir la app).
     ref.watch(revisionAvisosProvider);
+    final String? cuentaId = ref.watch(idCuentaActivaProvider);
+    final List<Examen>? misEts =
+        ref.watch(ref.watch(agendaCuentaActivaProvider)).valueOrNull;
+    if (cuentaId != null && misEts != null && _revisadoPara != cuentaId) {
+      _revisadoPara = cuentaId;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _revisarDiaExamen(cuentaId, misEts),
+      );
+    }
     final List<Widget> pantallas = <Widget>[
       InicioScreen(
         onIrABuscar: () => _cambiarTab(_tabBuscar),

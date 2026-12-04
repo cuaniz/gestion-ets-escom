@@ -8,7 +8,9 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../../core/widgets/marca_ipn.dart';
+import '../../../agenda/domain/dia_examen.dart';
 import '../../../agenda/domain/resumen_mis_ets.dart';
+import '../../../agenda/presentation/screens/dia_examen_screen.dart';
 import '../../../agenda/presentation/providers/agenda_provider.dart';
 import '../../../auth/domain/entities/usuario.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -91,6 +93,14 @@ class InicioScreen extends ConsumerWidget {
               itemBuilder: (BuildContext _) =>
                   const <PopupMenuEntry<_AccionMisEts>>[
                 PopupMenuItem<_AccionMisEts>(
+                  value: _AccionMisEts.documentos,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.folder_shared_outlined),
+                    title: Text('Mis documentos'),
+                  ),
+                ),
+                PopupMenuItem<_AccionMisEts>(
                   value: _AccionMisEts.pdf,
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -163,6 +173,22 @@ class InicioScreen extends ConsumerWidget {
                 onIrAGuia: onIrAGuia,
               )
             else ...<Widget>[
+              if (examenesDelDia(resumen.examenes, DateTime.now()).isNotEmpty)
+                Card(
+                  margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  color: Theme.of(context).colorScheme.tertiaryContainer,
+                  child: ListTile(
+                    leading: const Icon(Icons.today_rounded),
+                    title: const Text(
+                      'Hoy tienes ETS',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle:
+                        const Text('Hora, salón, nota y tus documentos.'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _abrirDiaExamen(context),
+                  ),
+                ),
               TarjetaProximoEts(
                 resumen: resumen,
                 onAbrirDetalle: (Examen e) => _abrirDetalle(context, e),
@@ -350,6 +376,11 @@ class InicioScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _abrirDiaExamen(BuildContext context) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const DiaExamenScreen()),
+      );
+
   Future<void> _alElegirAccion(
     BuildContext context,
     WidgetRef ref,
@@ -357,6 +388,8 @@ class InicioScreen extends ConsumerWidget {
     ResumenMisEts resumen,
   ) async {
     switch (accion) {
+      case _AccionMisEts.documentos:
+        await _abrirDiaExamen(context);
       case _AccionMisEts.pdf:
       case _AccionMisEts.ics:
         await _exportar(context, ref, accion, resumen);
@@ -462,4 +495,4 @@ class InicioScreen extends ConsumerWidget {
       texto.isEmpty ? texto : '${texto[0].toUpperCase()}${texto.substring(1)}';
 }
 
-enum _AccionMisEts { pdf, ics, vaciar }
+enum _AccionMisEts { documentos, pdf, ics, vaciar }

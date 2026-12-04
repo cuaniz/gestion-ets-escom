@@ -92,6 +92,43 @@ class EtsProcesoLocalDataSource {
   Future<void> guardarGuia(GuiaTramite guia) =>
       _prefs.setString(AppConstants.prefGuiaTramite, jsonEncode(guia.toJson()));
 
+  // --- Mis documentos y modo "día del examen" (F2.2) ---
+
+  /// Rutas de las fotos de **Mis documentos** de la cuenta (tipo → ruta).
+  /// Los tipos se guardan por su nombre (`DocumentoPersonal.name`).
+  Map<String, String> leerMisDocumentos(String cuentaId) {
+    final String? crudo =
+        _prefs.getString('${AppConstants.prefMisDocumentos}.$cuentaId');
+    if (crudo == null || crudo.isEmpty) {
+      return <String, String>{};
+    }
+    try {
+      final Object? datos = jsonDecode(crudo);
+      return <String, String>{
+        if (datos is Map)
+          for (final MapEntry<Object?, Object?> e in datos.entries)
+            if (e.value is String && (e.value! as String).isNotEmpty)
+              e.key.toString(): e.value! as String,
+      };
+    } on FormatException {
+      return <String, String>{};
+    }
+  }
+
+  Future<void> guardarMisDocumentos(String cuentaId, Map<String, String> rutas) =>
+      _prefs.setString(
+        '${AppConstants.prefMisDocumentos}.$cuentaId',
+        jsonEncode(rutas),
+      );
+
+  /// Último día (`AAAA-MM-DD`) en que se abrió sola la pantalla del día del
+  /// examen para la cuenta.
+  String? leerDiaExamenMostrado(String cuentaId) =>
+      _prefs.getString('${AppConstants.prefDiaExamenMostrado}.$cuentaId');
+
+  Future<void> guardarDiaExamenMostrado(String cuentaId, String dia) =>
+      _prefs.setString('${AppConstants.prefDiaExamenMostrado}.$cuentaId', dia);
+
   // --- Seguimiento individual por examen ---
 
   Map<String, SeguimientoExamen> leerSeguimientos(String cuentaId) {
