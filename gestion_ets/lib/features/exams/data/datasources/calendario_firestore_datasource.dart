@@ -36,7 +36,8 @@ class PeriodoDescargado {
 
 /// Convierte lo descargado en exámenes de la app.
 ///
-/// - Ignora las materias que ya no están en la página (`enPagina: false`).
+/// - Ignora las materias que ya no están en la página (`enPagina: false`) y
+///   las que ocultó el administrador (`oculto: true`).
 /// - Aplica las **correcciones del administrador** (campo `correcciones`,
 ///   que el scraper nunca sobrescribe) encima de los datos oficiales.
 List<ExamenModel> examenesDelCalendario(
@@ -47,7 +48,7 @@ List<ExamenModel> examenesDelCalendario(
   for (final PeriodoDescargado periodo in periodos) {
     final String semestre = periodo.datos['periodo'] as String? ?? periodo.id;
     for (final Map<String, dynamic> documento in periodo.examenes) {
-      if (documento['enPagina'] == false) {
+      if (documento['enPagina'] == false || documento['oculto'] == true) {
         continue;
       }
       final Object? correcciones = documento['correcciones'];

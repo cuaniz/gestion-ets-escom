@@ -7,11 +7,15 @@ import '../../features/auth/domain/usecases/actualizar_perfil_usecase.dart';
 import '../../features/auth/domain/usecases/login_usecase.dart';
 import '../../features/auth/domain/usecases/recuperar_contrasena_usecase.dart';
 import '../../features/auth/domain/usecases/registrar_usuario_usecase.dart';
+import '../../features/avisos/domain/repositories/avisos_repository.dart';
+import '../../features/bitacora/domain/registro_bitacora.dart';
 import '../../features/catalogs/domain/repositories/catalogo_repository.dart';
 import '../../features/ets_process/data/ets_proceso_local_datasource.dart';
+import '../../features/exams/domain/repositories/calendario_admin_repository.dart';
 import '../../features/exams/domain/repositories/examen_repository.dart';
 import '../../features/exams/domain/usecases/buscar_examenes_usecase.dart';
 import '../../features/export/domain/calendario_telefono_service.dart';
+import '../../features/periodos/domain/repositories/periodos_repository.dart';
 import '../../features/notifications/domain/notificacion_service.dart';
 import '../media/media_picker_service.dart';
 import '../security/jwt_token_service.dart';
@@ -80,6 +84,20 @@ final Provider<BuscarExamenesUseCase> buscarExamenesUseCaseProvider =
     Provider<BuscarExamenesUseCase>(
   (Ref ref) => BuscarExamenesUseCase(ref.watch(examenRepositoryProvider)),
 );
+
+final Provider<CalendarioAdminRepository> calendarioAdminRepositoryProvider =
+    Provider<CalendarioAdminRepository>(
+  (Ref ref) => sl<CalendarioAdminRepository>(),
+);
+
+final Provider<PeriodosRepository> periodosRepositoryProvider =
+    Provider<PeriodosRepository>((Ref ref) => sl<PeriodosRepository>());
+
+final Provider<AvisosRepository> avisosRepositoryProvider =
+    Provider<AvisosRepository>((Ref ref) => sl<AvisosRepository>());
+
+final Provider<BitacoraRepository> bitacoraRepositoryProvider =
+    Provider<BitacoraRepository>((Ref ref) => sl<BitacoraRepository>());
 
 final Provider<CatalogoRepository> catalogoRepositoryProvider =
     Provider<CatalogoRepository>((Ref ref) => sl<CatalogoRepository>());

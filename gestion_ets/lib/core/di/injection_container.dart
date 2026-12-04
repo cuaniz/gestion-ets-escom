@@ -10,6 +10,10 @@ import '../../features/auth/domain/usecases/actualizar_perfil_usecase.dart';
 import '../../features/auth/domain/usecases/login_usecase.dart';
 import '../../features/auth/domain/usecases/recuperar_contrasena_usecase.dart';
 import '../../features/auth/domain/usecases/registrar_usuario_usecase.dart';
+import '../../features/avisos/data/avisos_repository_impl.dart';
+import '../../features/avisos/domain/repositories/avisos_repository.dart';
+import '../../features/bitacora/data/bitacora_repository_impl.dart';
+import '../../features/bitacora/domain/registro_bitacora.dart';
 import '../../features/catalogs/data/datasources/catalogo_local_datasource.dart';
 import '../../features/catalogs/data/datasources/catalogo_remote_datasource.dart';
 import '../../features/catalogs/data/repositories/catalogo_repository_impl.dart';
@@ -17,9 +21,13 @@ import '../../features/catalogs/domain/repositories/catalogo_repository.dart';
 import '../../features/exams/data/datasources/calendario_firestore_datasource.dart';
 import '../../features/exams/data/datasources/examen_local_datasource.dart';
 import '../../features/exams/data/datasources/examen_remote_datasource.dart';
+import '../../features/exams/data/repositories/calendario_admin_repository_impl.dart';
 import '../../features/exams/data/repositories/examen_repository_impl.dart';
+import '../../features/exams/domain/repositories/calendario_admin_repository.dart';
 import '../../features/exams/domain/repositories/examen_repository.dart';
 import '../../features/export/domain/calendario_telefono_service.dart';
+import '../../features/periodos/data/periodos_repository_impl.dart';
+import '../../features/periodos/domain/repositories/periodos_repository.dart';
 import '../../features/notifications/domain/notificacion_service.dart';
 import '../local/app_database.dart';
 import '../local/seed/sembrador_datos.dart';
@@ -89,6 +97,19 @@ Future<void> inicializarDependencias() async {
   sl.registerLazySingleton<ExamenRepository>(
     () => ExamenRepositoryImpl(remoto: sl(), local: sl(), calendario: sl()),
   );
+
+  sl.registerLazySingleton<CalendarioAdminRepository>(
+    CalendarioAdminRepositoryImpl.new,
+  );
+
+  // --- Periodos de ETS (panel de administración) ---
+  sl.registerLazySingleton<PeriodosRepository>(PeriodosRepositoryImpl.new);
+
+  // --- Avisos oficiales ---
+  sl.registerLazySingleton<AvisosRepository>(AvisosRepositoryImpl.new);
+
+  // --- Bitácora del scraper ---
+  sl.registerLazySingleton<BitacoraRepository>(BitacoraRepositoryImpl.new);
 
   // --- Feature: catalogs ---
   sl.registerLazySingleton<CatalogoRemoteDataSource>(() => CatalogoRemoteDataSource(sl()));

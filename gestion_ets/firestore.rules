@@ -53,17 +53,44 @@ service cloud.firestore {
     }
 
     // Datos públicos del calendario y contenido de la app.
+    // Los periodos los crea el scraper; el administrador agrega fechas
+    // (inscripción, aplicación) o crea uno antes de que salga en la página.
     match /periodos/{documento=**} {
       allow read: if true;
       allow write: if esAdministrativo();
     }
-    match /examenes/{documento=**} {
+
+    // Los exámenes los escribe SOLO el scraper. El administrador únicamente
+    // puede corregirlos u ocultarlos (campos que el scraper nunca toca), así
+    // los datos oficiales quedan intactos y la corrección sobrevive al
+    // siguiente scrapeo.
+    match /examenes/{examen} {
       allow read: if true;
-      allow write: if esAdministrativo();
+      allow update: if esAdministrativo()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+             ['correcciones', 'oculto', 'corregidoEn', 'corregidoPor'])
+        && request.resource.data.get('correcciones', {}) is map
+        && request.resource.data.get('oculto', false) is bool;
+      allow create, delete: if false;
     }
-    match /avisos/{documento=**} {
+
+    // Avisos oficiales (los captura el administrador).
+    match /avisos/{aviso} {
       allow read: if true;
-      allow write: if esAdministrativo();
+      allow create, update: if esAdministrativo() && avisoValido();
+      allow delete: if esAdministrativo();
+    }
+
+    function avisoValido() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['titulo', 'texto', 'fecha', 'enlace', 'fijado',
+                               'fechasClave', 'actualizadoEn', 'autor'])
+        && d.titulo is string && d.titulo.size() > 0 && d.titulo.size() <= 200
+        && d.texto is string && d.texto.size() <= 5000
+        && d.fecha is timestamp
+        && d.enlace is string && d.enlace.size() <= 500
+        && d.fijado is bool
+        && d.fechasClave is list && d.fechasClave.size() <= 10;
     }
     match /contenido/{documento=**} {
       allow read: if true;

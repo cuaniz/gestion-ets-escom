@@ -7,13 +7,16 @@ import '../../../../core/error/failures.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../routing/app_router.dart';
 import '../../../auth/domain/entities/usuario.dart';
+import '../../../avisos/presentation/avisos_admin_screen.dart';
+import '../../../periodos/presentation/periodos_admin_screen.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../catalogs/presentation/screens/catalogos_screen.dart';
 import '../../../dashboard/presentation/screens/dashboard_screen.dart';
-import '../../../exams/presentation/screens/examenes_admin_screen.dart';
+import '../../../exams/presentation/screens/calendario_admin_screen.dart';
 
-/// Cascarón del **Módulo Administrativo (Gestión)**: agrupa Dashboard,
-/// CRUD de exámenes y Catálogos detrás de una barra de navegación inferior
+/// Cascarón del **Módulo Administrativo (Gestión)**: agrupa Panel (con la
+/// bitácora del scraper), correcciones del calendario oficial, Avisos,
+/// Periodos y Catálogos detrás de una barra de navegación inferior
 /// Material 3, con acceso rápido al perfil del usuario y cierre de sesión JWT.
 class AdminPanelScreen extends ConsumerStatefulWidget {
   const AdminPanelScreen({super.key});
@@ -27,7 +30,9 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
 
   static const List<_Destino> _destinos = <_Destino>[
     _Destino('Panel', Icons.dashboard_outlined, Icons.dashboard_rounded, DashboardScreen()),
-    _Destino('Exámenes', Icons.event_note_outlined, Icons.event_note_rounded, ExamenesAdminScreen()),
+    _Destino('Calendario', Icons.event_note_outlined, Icons.event_note_rounded, CalendarioAdminScreen()),
+    _Destino('Avisos', Icons.campaign_outlined, Icons.campaign_rounded, AvisosAdminScreen()),
+    _Destino('Periodos', Icons.date_range_outlined, Icons.date_range_rounded, PeriodosAdminScreen()),
     _Destino('Catálogos', Icons.folder_open_outlined, Icons.folder_rounded, CatalogosScreen()),
   ];
 

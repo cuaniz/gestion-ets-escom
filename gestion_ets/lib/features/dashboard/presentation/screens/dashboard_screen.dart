@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
+import '../../../bitacora/presentation/bitacora_screen.dart';
 import '../../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../../ets_process/domain/services/calculadora_ets.dart';
 import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
@@ -62,6 +63,8 @@ class _Contenido extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
+        const TarjetaUltimoScraper(),
+        const SizedBox(height: 16),
         _tarjetaConvocatoriaAdmin(context, convocatoria),
         const SizedBox(height: 16),
         Row(

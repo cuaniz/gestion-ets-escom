@@ -8,7 +8,14 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import {
+  Timestamp,
+  deleteDoc,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
 
 let entorno;
 
@@ -44,7 +51,7 @@ beforeEach(async () => {
       rol: 'administrador',
     });
     await setDoc(doc(db, 'usuarios/beto'), perfilEstudiante('beto@example.test'));
-    await setDoc(doc(db, 'examenes/e1'), { materia: 'Cálculo' });
+    await setDoc(doc(db, 'examenes/e1'), { materia: 'Cálculo', salon: '4113' });
   });
 });
 
@@ -122,7 +129,7 @@ describe('calendario y contenido público', () => {
       }),
     );
     await assertSucceeds(
-      setDoc(doc(como('admin', 'admin@example.test'), 'avisos/a1'), { a: 1 }),
+      setDoc(doc(como('admin', 'admin@example.test'), 'avisos/a1'), avisoValido()),
     );
   });
 
@@ -136,6 +143,81 @@ describe('calendario y contenido público', () => {
     await assertFails(
       setDoc(doc(como('admin', 'admin@example.test'), 'bitacora_scraper/x'), {
         a: 1,
+      }),
+    );
+  });
+});
+
+const avisoValido = (cambios = {}) => ({
+  titulo: 'Inscripción a ETS',
+  texto: 'Del 5 al 9 de enero en ventanilla.',
+  fecha: Timestamp.fromDate(new Date('2027-01-02T12:00:00Z')),
+  enlace: 'https://www.facebook.com/escomipnmx',
+  fijado: true,
+  fechasClave: [{ tipo: 'inscripcion', descripcion: 'Inicio', fecha: '2027-01-05' }],
+  ...cambios,
+});
+
+describe('correcciones del calendario', () => {
+  const admin = () => como('admin', 'admin@example.test');
+
+  test('un administrador corrige u oculta un examen', async () => {
+    await assertSucceeds(
+      updateDoc(doc(admin(), 'examenes/e1'), {
+        correcciones: { salon: '2105' },
+        oculto: false,
+        corregidoPor: 'admin',
+      }),
+    );
+    await assertSucceeds(updateDoc(doc(admin(), 'examenes/e1'), { oculto: true }));
+  });
+
+  test('ni el administrador cambia los datos oficiales, crea ni borra exámenes', async () => {
+    await assertFails(updateDoc(doc(admin(), 'examenes/e1'), { salon: '2105' }));
+    await assertFails(updateDoc(doc(admin(), 'examenes/e1'), { correcciones: 'x' }));
+    await assertFails(setDoc(doc(admin(), 'examenes/nuevo'), { materia: 'X' }));
+    await assertFails(deleteDoc(doc(admin(), 'examenes/e1')));
+  });
+
+  test('un alumno no corrige', async () => {
+    await assertFails(
+      updateDoc(doc(como('beto', 'beto@example.test'), 'examenes/e1'), {
+        correcciones: { salon: '2105' },
+      }),
+    );
+  });
+});
+
+describe('avisos y periodos', () => {
+  const admin = () => como('admin', 'admin@example.test');
+
+  test('un aviso debe tener título, texto, fecha y campos conocidos', async () => {
+    await assertFails(setDoc(doc(admin(), 'avisos/a2'), avisoValido({ titulo: '' })));
+    await assertFails(setDoc(doc(admin(), 'avisos/a2'), avisoValido({ fijado: 'sí' })));
+    await assertFails(setDoc(doc(admin(), 'avisos/a2'), avisoValido({ extra: 1 })));
+    await assertSucceeds(setDoc(doc(admin(), 'avisos/a2'), avisoValido()));
+    await assertSucceeds(deleteDoc(doc(admin(), 'avisos/a2')));
+  });
+
+  test('cualquiera lee avisos; solo el administrador los borra', async () => {
+    await entorno.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'avisos/a3'), avisoValido());
+    });
+    await assertSucceeds(getDoc(doc(entorno.unauthenticatedContext().firestore(), 'avisos/a3')));
+    await assertFails(deleteDoc(doc(como('beto', 'beto@example.test'), 'avisos/a3')));
+  });
+
+  test('el administrador crea y edita periodos; un alumno no', async () => {
+    await assertSucceeds(
+      setDoc(doc(admin(), 'periodos/2027-1-ordinario'), {
+        periodo: '2027-1',
+        tipoPeriodo: 'ordinario',
+        inscripcionInicio: '2027-01-05',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(como('beto', 'beto@example.test'), 'periodos/2027-1-ordinario'), {
+        periodo: '2027-1',
       }),
     );
   });
