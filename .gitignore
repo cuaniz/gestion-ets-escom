@@ -9,3 +9,7 @@
 .DS_Store
 Thumbs.db
 **/node_modules/
+
+# Llaves de cuentas de servicio de Firebase: NUNCA subirlas
+**/*firebase-adminsdk*.json
+**/cuenta-servicio*.json

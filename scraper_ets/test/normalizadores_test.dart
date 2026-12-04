@@ -125,7 +125,8 @@ void main() {
 
     test('frases negativas no se marcan como requisito', () {
       expect(detectarRequiereProyecto('no se requiere proyecto'), isFalse);
-      expect(detectarRequiereProyecto('El examen será teórico, no hay proyecto'),
+      expect(
+          detectarRequiereProyecto('El examen será teórico, no hay proyecto'),
           isFalse);
     });
 

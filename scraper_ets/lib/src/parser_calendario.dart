@@ -60,8 +60,7 @@ ResultadoParseo parsearCalendario(String html, {Uri? base}) {
     );
   }
 
-  final String titulo =
-      titulos.isEmpty ? '' : _textoPlano(titulos.first.text);
+  final String titulo = titulos.isEmpty ? '' : _textoPlano(titulos.first.text);
   final ({String periodo, TipoPeriodo tipo}) encabezado = parsearTitulo(titulo);
 
   final List<EntradaEts> entradas = <EntradaEts>[];
@@ -124,7 +123,8 @@ EntradaEts _parsearElemento(
   final ({String materia, String carrera, String plan}) nombre =
       _separarEncabezado(tituloMateria);
   if (nombre.carrera.isEmpty) {
-    advertencias.add('"$tituloMateria": no se reconoció la carrera ni el plan.');
+    advertencias
+        .add('"$tituloMateria": no se reconoció la carrera ni el plan.');
   }
 
   final Map<String, String> campos = _camposDelCuerpo(cuerpo.innerHtml);
@@ -143,10 +143,12 @@ EntradaEts _parsearElemento(
     advertencias.add('"$tituloMateria": fecha no reconocida "$textoFecha".');
   }
 
-  final String horarioTexto = _textoPlano(_primerValor(campos['horario']!).text);
+  final String horarioTexto =
+      _textoPlano(_primerValor(campos['horario']!).text);
   final List<FranjaHoraria> franjas = parsearHorario(horarioTexto);
   if (franjas.isEmpty) {
-    advertencias.add('"$tituloMateria": horario no reconocido "$horarioTexto".');
+    advertencias
+        .add('"$tituloMateria": horario no reconocido "$horarioTexto".');
   }
 
   final String salonTexto = _textoPlano(_primerValor(campos['salon']!).text);

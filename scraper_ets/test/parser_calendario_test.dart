@@ -15,8 +15,9 @@ void main() {
     resultado = parsearCalendario(html);
   });
 
-  EntradaEts entrada(String materia, String carrera) => resultado.entradas
-      .firstWhere((EntradaEts e) => e.materia == materia && e.carrera == carrera);
+  EntradaEts entrada(String materia, String carrera) =>
+      resultado.entradas.firstWhere(
+          (EntradaEts e) => e.materia == materia && e.carrera == carrera);
 
   test('lee encabezado, periodo y todas las materias sin advertencias', () {
     expect(resultado.titulo, 'ETS Fuera de Calendario / Sem. 2026-2');

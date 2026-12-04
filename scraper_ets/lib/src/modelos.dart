@@ -135,7 +135,7 @@ class EntradaEts {
         'carrera': carrera,
         'plan': plan,
         'tipoPeriodo': tipoPeriodo.name,
-        'fecha': fecha == null ? null : _fechaIso(fecha!),
+        'fecha': fecha == null ? null : fechaIso(fecha!),
         'franjas': franjas.map((FranjaHoraria f) => f.aJson()).toList(),
         'horarioTexto': horarioTexto,
         'coordinador': coordinador,
@@ -151,8 +151,8 @@ class EntradaEts {
         'requiereCorreo': requiereCorreo,
       };
 
-  static String _fechaIso(DateTime f) =>
-      '${f.year.toString().padLeft(4, '0')}-'
+  /// Día en formato `AAAA-MM-DD`.
+  static String fechaIso(DateTime f) => '${f.year.toString().padLeft(4, '0')}-'
       '${f.month.toString().padLeft(2, '0')}-'
       '${f.day.toString().padLeft(2, '0')}';
 }

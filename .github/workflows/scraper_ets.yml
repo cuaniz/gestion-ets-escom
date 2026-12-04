@@ -1,0 +1,52 @@
+# Descarga el calendario oficial de ETS y lo guarda en Firestore.
+#
+# - Se despierta cada 2 horas; el programa decide si toca descargar
+#   (cada ~2 h en temporada de ETS, una vez al día fuera de ella).
+# - "Run workflow" en la pestaña Actions lo ejecuta a mano y siempre descarga.
+# - Necesita el secreto FIREBASE_SERVICE_ACCOUNT (ver scraper_ets/README.md).
+# - Si falla, la ejecución queda en rojo y GitHub avisa por correo; el
+#   calendario guardado no se toca y el error queda en la bitácora.
+name: Scraper de ETS
+
+on:
+  schedule:
+    - cron: '17 */2 * * *' # minuto 17 para no coincidir con la hora en punto
+  workflow_dispatch:
+
+# Nunca dos ejecuciones a la vez.
+concurrency:
+  group: scraper-ets
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: scraper_ets
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Instalar dependencias
+        run: dart pub get
+
+      - name: Pruebas del parser
+        run: dart test
+
+      - name: Guardar calendario en Firestore
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            dart run bin/sincronizar.dart --forzar
+          else
+            dart run bin/sincronizar.dart
+          fi
