@@ -24,7 +24,7 @@ permissions:
 jobs:
   sincronizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: scraper_ets
@@ -38,6 +38,11 @@ jobs:
       - name: Instalar dependencias
         run: dart pub get
 
+      # Para las guías del tutor con IA: abrir .zip/.rar y leer PDFs.
+      - name: Instalar unar y pdftotext
+        working-directory: .
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq unar poppler-utils
+
       - name: Pruebas del parser
         run: dart test
 
@@ -49,4 +54,14 @@ jobs:
             dart run bin/sincronizar.dart --forzar
           else
             dart run bin/sincronizar.dart
+          fi
+
+      - name: Texto de las guías oficiales (tutor con IA)
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            dart run bin/guias.dart --forzar
+          else
+            dart run bin/guias.dart
           fi

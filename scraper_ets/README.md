@@ -61,6 +61,17 @@ Cuidados con los datos:
   scraper: lo que agregue el administrador en otros campos (p. ej.
   `correcciones`, fechas de inscripción del periodo) se conserva.
 
+### Guías para el tutor con IA (`bin/guias.dart`)
+
+Después de guardar el calendario, el workflow descarga la guía oficial de
+cada examen (un `.zip`, a veces un `.rar`, con un PDF), extrae su texto con
+`pdftotext` y lo guarda en `guias/{id}` (`id` = nombre del archivo sin
+extensión, p. ej. `guia_ets_C718`). Campos: `url`, `texto` (máximo 200 000
+caracteres), `sinTexto` (PDF escaneado o sin PDF), `huella`, `actualizadaEn`
+y `revisadaEn`. Una guía ya guardada se revisa cada 7 días y solo se vuelve a
+extraer si el archivo cambió; "Run workflow" (`--forzar`) las procesa todas.
+Necesita `unar` y `poppler-utils` (el workflow los instala).
+
 ### Configurar el secreto en GitHub (una sola vez)
 
 1. Consola de Firebase → proyecto `gestion-ets` → ⚙️ Configuración del

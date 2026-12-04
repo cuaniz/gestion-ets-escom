@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Llave de DeepSeek del tutor con IA (F3.4): NUNCA subirla a GitHub.
+/deepseek.json

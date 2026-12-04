@@ -25,6 +25,8 @@ import '../../features/grupos/domain/grupo_estudio.dart';
 import '../../features/periodos/domain/repositories/periodos_repository.dart';
 import '../../features/tips/data/tips_firestore_repository.dart';
 import '../../features/tips/domain/tip.dart';
+import '../../features/tutor/data/tutor_datos.dart';
+import '../../features/tutor/domain/tutor.dart';
 import '../../features/notifications/domain/notificacion_service.dart';
 import '../media/media_picker_service.dart';
 import '../security/jwt_token_service.dart';
@@ -130,6 +132,17 @@ final Provider<TipsRepository> tipsRepositoryProvider =
 // --- Grupos de estudio (F3.2) ---
 final Provider<GruposRepository> gruposRepositoryProvider =
     Provider<GruposRepository>((Ref ref) => GruposFirestoreRepository());
+
+// --- Tutor con IA (F3.4) ---
+final Provider<GuiasRepository> guiasRepositoryProvider =
+    Provider<GuiasRepository>((Ref ref) => GuiasFirestoreRepository());
+
+final Provider<ClienteIa> clienteIaProvider =
+    Provider<ClienteIa>((Ref ref) => ClienteDeepSeek());
+
+final Provider<UsoTutorStore> usoTutorStoreProvider = Provider<UsoTutorStore>(
+  (Ref ref) => UsoTutorPreferencias(ref.watch(preferenciasProvider)),
+);
 
 // --- Trámite ETS ---
 final Provider<GuiaRepository> guiaRepositoryProvider =

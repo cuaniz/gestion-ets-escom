@@ -64,6 +64,28 @@ flutter analyze
 flutter test
 ```
 
+## Tutor con IA (DeepSeek)
+
+El tutor usa la API de DeepSeek. La llave **no va en el código** ni se sube a
+GitHub: se pasa al compilar desde un archivo que Git ignora.
+
+1. Copia `deepseek.example.json` como `deepseek.json` (en esta carpeta) y pon
+   tu llave en `DEEPSEEK_API_KEY`.
+2. Ejecuta o compila con ese archivo:
+
+```powershell
+flutter run --dart-define-from-file=deepseek.json
+```
+
+```powershell
+flutter build apk --dart-define-from-file=deepseek.json
+```
+
+Sin ese archivo la app funciona igual, pero el tutor dice "no configurado".
+La llave queda dentro del APK (cualquiera que lo tenga podría sacarla), así
+que solo es para el proyecto escolar: al terminar, **bórrala en la página de
+DeepSeek** (API keys) para que deje de servir.
+
 ## Cómo funciona
 
 - **Offline-first.** Todo se guarda en SQLite (`sqflite`) dentro del teléfono.

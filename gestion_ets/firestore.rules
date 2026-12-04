@@ -273,6 +273,13 @@ service cloud.firestore {
               && despues.difference(antes).size() == 0));
     }
 
+    // Texto de las guías oficiales para el tutor con IA (F3.4). Lo escribe
+    // solo el scraper (cuenta de servicio); la app solo lo lee.
+    match /guias/{guia} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Bitácora de ejecuciones del scraper: solo la consultan administradores.
     match /bitacora_scraper/{documento=**} {
       allow read: if esAdministrativo();

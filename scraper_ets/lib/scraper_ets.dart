@@ -21,5 +21,6 @@ export 'src/firestore/almacen_calendario.dart';
 export 'src/firestore/conexion.dart';
 export 'src/firestore/valores_firestore.dart';
 export 'src/frecuencia.dart';
+export 'src/guias.dart';
 export 'src/sincronizador.dart';
 export 'src/descarga.dart';

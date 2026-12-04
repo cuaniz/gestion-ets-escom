@@ -527,3 +527,17 @@ describe('grupos de estudio', () => {
     await assertSucceeds(borrar(como('admin', 'admin@example.test')));
   });
 });
+
+describe('guías del tutor', () => {
+  test('cualquiera las lee y nadie las escribe desde la app', async () => {
+    await entorno.withSecurityRulesDisabled((contexto) =>
+      setDoc(doc(contexto.firestore(), 'guias/guia_ets_C718'), { texto: 'Temas', sinTexto: false }),
+    );
+    const invitado = entorno.unauthenticatedContext().firestore();
+    await assertSucceeds(getDoc(doc(invitado, 'guias/guia_ets_C718')));
+    await assertFails(setDoc(doc(invitado, 'guias/otra'), { texto: 'x' }));
+    await assertFails(
+      setDoc(doc(como('admin', 'admin@example.test'), 'guias/guia_ets_C718'), { texto: 'Cambiado' }),
+    );
+  });
+});
