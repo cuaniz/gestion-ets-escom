@@ -19,6 +19,7 @@ import '../../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
 import '../../../export/domain/calendario_telefono_service.dart';
 import '../../../export/domain/ics_export_service.dart';
+import '../../../plan_estudio/presentation/tarjeta_plan_estudio.dart';
 import '../widgets/tarjeta_historial_cambios.dart';
 import '../../../favorites/presentation/providers/favoritos_provider.dart';
 import '../../../notifications/presentation/providers/notificacion_provider.dart';
@@ -147,6 +148,8 @@ class _Contenido extends ConsumerWidget {
           convocatoria,
         ),
         if (esEnCalendario) ...<Widget>[
+          const SizedBox(height: 16),
+          TarjetaPlanEstudio(examen: examen),
           const SizedBox(height: 16),
           TarjetaSeguimientoTramite(seguimiento: seguimiento),
         ],

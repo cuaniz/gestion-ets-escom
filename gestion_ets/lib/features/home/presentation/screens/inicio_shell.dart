@@ -13,6 +13,7 @@ import '../../../avisos/presentation/avisos_screen.dart';
 import '../../../ets_process/presentation/screens/guia_ets_screen.dart';
 import '../../../exams/presentation/screens/busqueda_screen.dart';
 import '../../../profile/presentation/screens/perfil_screen.dart';
+import '../../../plan_estudio/presentation/plan_estudio_provider.dart';
 import '../../../widget_inicio/presentation/widget_inicio_provider.dart';
 import 'inicio_screen.dart';
 
@@ -63,6 +64,8 @@ class _InicioShellState extends ConsumerState<InicioShell> {
     ref.watch(revisionAvisosProvider);
     // Widget de pantalla de inicio con el próximo ETS (Android).
     ref.watch(actualizacionWidgetInicioProvider);
+    // Recordatorios diarios de los planes de estudio.
+    ref.watch(recordatoriosEstudioProvider);
     final String? cuentaId = ref.watch(idCuentaActivaProvider);
     final List<Examen>? misEts =
         ref.watch(ref.watch(agendaCuentaActivaProvider)).valueOrNull;

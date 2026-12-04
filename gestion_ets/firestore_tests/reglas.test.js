@@ -248,4 +248,17 @@ describe('respaldo de Mis ETS', () => {
       setDoc(doc(beto, 'usuarios/beto/respaldo/mis_ets'), { ...respaldo, favoritos: 'e1' }),
     );
   });
+
+  test('acepta los planes de estudio como mapa', async () => {
+    const beto = como('beto', 'beto@example.test');
+    const planesEstudio = {
+      e1: { creadoEn: '2026-12-04T00:00:00Z', temas: [{ id: 't1', titulo: 'Procesos', estudiado: false }] },
+    };
+    await assertSucceeds(
+      setDoc(doc(beto, 'usuarios/beto/respaldo/mis_ets'), { ...respaldo, planesEstudio }),
+    );
+    await assertFails(
+      setDoc(doc(beto, 'usuarios/beto/respaldo/mis_ets'), { ...respaldo, planesEstudio: 'texto' }),
+    );
+  });
 });

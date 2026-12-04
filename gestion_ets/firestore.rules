@@ -57,10 +57,13 @@ service cloud.firestore {
       allow read, delete: if autenticado() && request.auth.uid == uid;
       allow write: if autenticado() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(
-             ['favoritos', 'seguimientos', 'actualizadoEn'])
+             ['favoritos', 'seguimientos', 'planesEstudio', 'actualizadoEn'])
         && request.resource.data.favoritos is list
         && request.resource.data.favoritos.size() <= 200
-        && request.resource.data.seguimientos is map;
+        && request.resource.data.seguimientos is map
+        // Planes de estudio (F2.3): uno por examen de Mis ETS.
+        && request.resource.data.get('planesEstudio', {}) is map
+        && request.resource.data.get('planesEstudio', {}).size() <= 200;
     }
 
     // Datos públicos del calendario y contenido de la app.

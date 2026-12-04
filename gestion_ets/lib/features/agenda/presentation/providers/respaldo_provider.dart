@@ -9,6 +9,8 @@ import '../../../ets_process/data/ets_proceso_local_datasource.dart';
 import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
 import '../../../favorites/data/datasources/favoritos_local_datasource.dart';
 import '../../../favorites/presentation/providers/favoritos_provider.dart';
+import '../../../plan_estudio/data/plan_estudio_local_datasource.dart';
+import '../../../plan_estudio/presentation/plan_estudio_provider.dart';
 import '../../domain/respaldo_mis_ets.dart';
 
 /// Respaldo de **Mis ETS** en la nube.
@@ -29,6 +31,7 @@ class SincronizadorRespaldo {
   Future<RespaldoMisEts> _leerLocal(String cuentaId) async => RespaldoMisEts(
         favoritos: await FavoritosLocalDataSource(_prefs, cuentaId).obtenerIds(),
         seguimientos: EtsProcesoLocalDataSource(_prefs).leerSeguimientos(cuentaId),
+        planesEstudio: PlanEstudioLocalDataSource(_prefs).leerPlanes(cuentaId),
       );
 
   /// Devuelve `true` si se pudo sincronizar con la nube.
@@ -51,6 +54,11 @@ class SincronizadorRespaldo {
         await EtsProcesoLocalDataSource(_prefs)
             .guardarSeguimientos(cuentaId, combinado.seguimientos);
         _ref.invalidate(seguimientoEtsProvider);
+      }
+      if (combinado.planesEstudio.length != local.planesEstudio.length) {
+        await PlanEstudioLocalDataSource(_prefs)
+            .guardarPlanes(cuentaId, combinado.planesEstudio);
+        _ref.invalidate(planesEstudioProvider);
       }
       if (!combinado.estaVacio || nube != null) {
         await _repo.subir(combinado);
