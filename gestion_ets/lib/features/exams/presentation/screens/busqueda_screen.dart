@@ -12,6 +12,7 @@ import '../../../catalogs/presentation/providers/catalogo_provider.dart';
 import '../../../export/domain/ics_export_service.dart';
 import '../../../export/domain/pdf_export_service.dart';
 import '../../../favorites/presentation/providers/favoritos_provider.dart';
+import '../../../historial/presentation/historial_screen.dart';
 import '../../domain/entities/examen.dart';
 import '../../domain/repositories/examen_repository.dart';
 import '../providers/examen_search_provider.dart';
@@ -98,6 +99,13 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
       appBar: AppBar(
         title: const Text('Buscar ETS'),
         actions: <Widget>[
+          IconButton(
+            tooltip: 'Historial de periodos',
+            icon: const Icon(Icons.history_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const HistorialScreen()),
+            ),
+          ),
           if (visibles.isNotEmpty) _menuResultados(context, visibles),
           const SizedBox(width: 4),
         ],
