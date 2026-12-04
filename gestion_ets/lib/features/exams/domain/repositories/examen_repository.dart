@@ -10,6 +10,7 @@ class FiltrosExamen {
     this.unidadAprendizaje,
     this.turno,
     this.tipoPeriodo,
+    this.fecha,
   });
 
   final String? carreraId;
@@ -18,11 +19,24 @@ class FiltrosExamen {
   final Turno? turno;
   final TipoPeriodoEts? tipoPeriodo;
 
+  /// Día del examen (se ignora la hora). `null` = cualquier día.
+  final DateTime? fecha;
+
+  /// `true` si [fechaExamen] cae el día elegido en [fecha] (o si no hay fecha).
+  bool coincideFecha(DateTime fechaExamen) {
+    final DateTime? dia = fecha;
+    return dia == null ||
+        (fechaExamen.year == dia.year &&
+            fechaExamen.month == dia.month &&
+            fechaExamen.day == dia.day);
+  }
+
   bool get estaVacio =>
       carreraId == null &&
       semestre == null &&
       turno == null &&
       tipoPeriodo == null &&
+      fecha == null &&
       (unidadAprendizaje == null || unidadAprendizaje!.trim().isEmpty);
 
   FiltrosExamen copyWith({
@@ -31,17 +45,21 @@ class FiltrosExamen {
     String? unidadAprendizaje,
     Turno? turno,
     TipoPeriodoEts? tipoPeriodo,
+    DateTime? fecha,
     bool limpiarCarrera = false,
     bool limpiarSemestre = false,
     bool limpiarTurno = false,
     bool limpiarTipoPeriodo = false,
+    bool limpiarFecha = false,
   }) {
     return FiltrosExamen(
       carreraId: limpiarCarrera ? null : (carreraId ?? this.carreraId),
       semestre: limpiarSemestre ? null : (semestre ?? this.semestre),
       unidadAprendizaje: unidadAprendizaje ?? this.unidadAprendizaje,
       turno: limpiarTurno ? null : (turno ?? this.turno),
-      tipoPeriodo: limpiarTipoPeriodo ? null : (tipoPeriodo ?? this.tipoPeriodo),
+      tipoPeriodo:
+          limpiarTipoPeriodo ? null : (tipoPeriodo ?? this.tipoPeriodo),
+      fecha: limpiarFecha ? null : (fecha ?? this.fecha),
     );
   }
 }

@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../../catalogs/domain/entities/carrera.dart';
 import '../../domain/entities/examen.dart';
 import '../../domain/repositories/examen_repository.dart';
 
 /// Número de filtros activos distintos de la búsqueda por texto (carrera,
-/// semestre, turno y tipo de periodo). Se muestra en el botón "Filtros".
+/// semestre, turno, tipo de periodo y fecha). Se muestra en el botón
+/// "Filtros".
 int contarFiltrosActivos(FiltrosExamen filtros) {
   int total = 0;
   if (filtros.carreraId != null) total++;
   if (filtros.semestre != null) total++;
   if (filtros.turno != null) total++;
   if (filtros.tipoPeriodo != null) total++;
+  if (filtros.fecha != null) total++;
   return total;
 }
 
@@ -109,7 +112,8 @@ class _CampoBusquedaEtsState extends State<CampoBusquedaEts> {
   }
 }
 
-/// Contenido de la hoja de filtros: Carrera, Semestre, Turno y Tipo de ETS.
+/// Contenido de la hoja de filtros: Fecha, Carrera, Semestre, Turno y Tipo
+/// de ETS.
 /// De presentación: cada cambio se notifica y se aplica en vivo.
 class PanelFiltrosEts extends StatelessWidget {
   const PanelFiltrosEts({
@@ -121,6 +125,8 @@ class PanelFiltrosEts extends StatelessWidget {
     required this.onTurnoCambiado,
     required this.onTipoPeriodoCambiado,
     required this.onLimpiar,
+    this.dias = const <DateTime>[],
+    this.onFechaCambiada,
   });
 
   final FiltrosExamen filtros;
@@ -130,6 +136,10 @@ class PanelFiltrosEts extends StatelessWidget {
   final ValueChanged<Turno?> onTurnoCambiado;
   final ValueChanged<TipoPeriodoEts?> onTipoPeriodoCambiado;
   final VoidCallback onLimpiar;
+
+  /// Días con exámenes; si está vacío no se muestra el filtro de fecha.
+  final List<DateTime> dias;
+  final ValueChanged<DateTime?>? onFechaCambiada;
 
   @override
   Widget build(BuildContext context) {
@@ -154,6 +164,21 @@ class PanelFiltrosEts extends StatelessWidget {
               ),
           ],
         ),
+        if (dias.isNotEmpty && onFechaCambiada != null) ...<Widget>[
+          const _Titulo('Fecha'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: <Widget>[
+              for (final DateTime d in dias)
+                ChoiceChip(
+                  label: Text(DateFormatter.diaCorto(d)),
+                  selected: filtros.fecha != null && filtros.coincideFecha(d),
+                  onSelected: (bool sel) => onFechaCambiada!(sel ? d : null),
+                ),
+            ],
+          ),
+        ],
         if (carreras.isNotEmpty) ...<Widget>[
           const _Titulo('Carrera'),
           Wrap(
@@ -166,7 +191,8 @@ class PanelFiltrosEts extends StatelessWidget {
                   child: ChoiceChip(
                     label: Text(c.clave),
                     selected: filtros.carreraId == c.id,
-                    onSelected: (bool sel) => onCarreraCambiada(sel ? c.id : null),
+                    onSelected: (bool sel) =>
+                        onCarreraCambiada(sel ? c.id : null),
                   ),
                 ),
             ],
@@ -194,7 +220,8 @@ class PanelFiltrosEts extends StatelessWidget {
               avatar: const Icon(Icons.wb_sunny_outlined, size: 18),
               label: const Text('Matutino'),
               selected: filtros.turno == Turno.matutino,
-              onSelected: (bool sel) => onTurnoCambiado(sel ? Turno.matutino : null),
+              onSelected: (bool sel) =>
+                  onTurnoCambiado(sel ? Turno.matutino : null),
             ),
             ChoiceChip(
               avatar: const Icon(Icons.nights_stay_outlined, size: 18),
@@ -258,6 +285,7 @@ class ChipsFiltrosActivos extends StatelessWidget {
     required this.onQuitarSemestre,
     required this.onQuitarTurno,
     required this.onQuitarTipoPeriodo,
+    this.onQuitarFecha,
   });
 
   final FiltrosExamen filtros;
@@ -266,6 +294,7 @@ class ChipsFiltrosActivos extends StatelessWidget {
   final VoidCallback onQuitarSemestre;
   final VoidCallback onQuitarTurno;
   final VoidCallback onQuitarTipoPeriodo;
+  final VoidCallback? onQuitarFecha;
 
   @override
   Widget build(BuildContext context) {
@@ -285,6 +314,12 @@ class ChipsFiltrosActivos extends StatelessWidget {
         spacing: 6,
         runSpacing: 4,
         children: <Widget>[
+          if (filtros.fecha != null)
+            InputChip(
+              avatar: const Icon(Icons.event_rounded, size: 18),
+              label: Text(DateFormatter.diaCorto(filtros.fecha!)),
+              onDeleted: onQuitarFecha,
+            ),
           if (filtros.carreraId != null)
             InputChip(label: Text(claveCarrera), onDeleted: onQuitarCarrera),
           if (filtros.semestre != null)
@@ -293,7 +328,8 @@ class ChipsFiltrosActivos extends StatelessWidget {
               onDeleted: onQuitarSemestre,
             ),
           if (filtros.turno != null)
-            InputChip(label: Text(filtros.turno!.etiqueta), onDeleted: onQuitarTurno),
+            InputChip(
+                label: Text(filtros.turno!.etiqueta), onDeleted: onQuitarTurno),
           if (filtros.tipoPeriodo != null)
             InputChip(
               label: Text(filtros.tipoPeriodo!.etiqueta),

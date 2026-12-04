@@ -22,11 +22,13 @@ class FiltrosBusqueda extends AutoDisposeNotifier<FiltrosExamen> {
   FiltrosExamen build() => const FiltrosExamen();
 
   void seleccionarCarrera(String? carreraId) {
-    state = state.copyWith(carreraId: carreraId, limpiarCarrera: carreraId == null);
+    state =
+        state.copyWith(carreraId: carreraId, limpiarCarrera: carreraId == null);
   }
 
   void seleccionarSemestre(int? semestre) {
-    state = state.copyWith(semestre: semestre, limpiarSemestre: semestre == null);
+    state =
+        state.copyWith(semestre: semestre, limpiarSemestre: semestre == null);
   }
 
   void escribirUnidadAprendizaje(String texto) {
@@ -42,6 +44,10 @@ class FiltrosBusqueda extends AutoDisposeNotifier<FiltrosExamen> {
       tipoPeriodo: tipoPeriodo,
       limpiarTipoPeriodo: tipoPeriodo == null,
     );
+  }
+
+  void seleccionarFecha(DateTime? fecha) {
+    state = state.copyWith(fecha: fecha, limpiarFecha: fecha == null);
   }
 
   void limpiar() => state = const FiltrosExamen();
@@ -84,6 +90,24 @@ class ResultadosBusqueda extends AutoDisposeAsyncNotifier<List<Examen>> {
     ref.invalidate(sincronizacionExamenesProvider);
     await ref.read(sincronizacionExamenesProvider.future);
   }
+}
+
+/// Días que tienen al menos un examen (para el filtro por fecha), en orden.
+final AutoDisposeFutureProvider<List<DateTime>> diasConExamenesProvider =
+    FutureProvider.autoDispose<List<DateTime>>((Ref ref) async {
+  ref.watch(sincronizacionExamenesProvider);
+  final List<Examen> todos =
+      await ref.watch(examenRepositoryProvider).obtenerTodos();
+  return diasConExamenes(todos);
+});
+
+/// Días distintos (sin hora) en que hay exámenes, ordenados.
+List<DateTime> diasConExamenes(Iterable<Examen> examenes) {
+  final Set<DateTime> dias = <DateTime>{
+    for (final Examen e in examenes)
+      DateTime(e.fecha.year, e.fecha.month, e.fecha.day),
+  };
+  return dias.toList()..sort();
 }
 
 /// Detalle de un examen específico — usado por la pantalla de detalle /

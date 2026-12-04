@@ -58,7 +58,8 @@ class ExamenLocalDataSource {
       );
       return filas.map(ExamenModel.desdeFilaLocal).toList();
     } on DatabaseException {
-      throw const CacheException('No fue posible leer la oferta de exámenes guardada');
+      throw const CacheException(
+          'No fue posible leer la oferta de exámenes guardada');
     }
   }
 
@@ -94,7 +95,11 @@ class ExamenLocalDataSource {
         orderBy: 'fecha ASC',
       );
 
-      List<ExamenModel> modelos = filas.map(ExamenModel.desdeFilaLocal).toList();
+      List<ExamenModel> modelos = filas
+          .map(ExamenModel.desdeFilaLocal)
+          // La fecha se compara en hora local (en SQLite está en UTC).
+          .where((ExamenModel e) => filtros.coincideFecha(e.fecha))
+          .toList();
 
       // El filtro por materia se aplica aquí (no en SQL) para que sea
       // insensible a acentos y mayúsculas: así "Calculo" encuentra "Cálculo".
@@ -102,12 +107,14 @@ class ExamenLocalDataSource {
       if (unidad != null && unidad.isNotEmpty) {
         final String consulta = _normalizar(unidad);
         modelos = modelos
-            .where((ExamenModel e) => _normalizar(e.unidadAprendizaje).contains(consulta))
+            .where((ExamenModel e) =>
+                _normalizar(e.unidadAprendizaje).contains(consulta))
             .toList();
       }
       return modelos;
     } on DatabaseException {
-      throw const CacheException('No fue posible filtrar la oferta de exámenes guardada');
+      throw const CacheException(
+          'No fue posible filtrar la oferta de exámenes guardada');
     }
   }
 
@@ -119,11 +126,26 @@ class ExamenLocalDataSource {
   /// Normaliza un texto para búsquedas tolerantes: minúsculas y sin acentos.
   String _normalizar(String texto) {
     const Map<String, String> equivalencias = <String, String>{
-      'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a',
-      'é': 'e', 'è': 'e', 'ë': 'e', 'ê': 'e',
-      'í': 'i', 'ì': 'i', 'ï': 'i', 'î': 'i',
-      'ó': 'o', 'ò': 'o', 'ö': 'o', 'ô': 'o',
-      'ú': 'u', 'ù': 'u', 'ü': 'u', 'û': 'u',
+      'á': 'a',
+      'à': 'a',
+      'ä': 'a',
+      'â': 'a',
+      'é': 'e',
+      'è': 'e',
+      'ë': 'e',
+      'ê': 'e',
+      'í': 'i',
+      'ì': 'i',
+      'ï': 'i',
+      'î': 'i',
+      'ó': 'o',
+      'ò': 'o',
+      'ö': 'o',
+      'ô': 'o',
+      'ú': 'u',
+      'ù': 'u',
+      'ü': 'u',
+      'û': 'u',
       'ñ': 'n',
     };
     final StringBuffer salida = StringBuffer();
@@ -160,7 +182,8 @@ class ExamenLocalDataSource {
         examenes.map((ExamenModel e) => e.aFilaLocal()).toList(),
       );
     } on DatabaseException {
-      throw const CacheException('No fue posible guardar la oferta de exámenes');
+      throw const CacheException(
+          'No fue posible guardar la oferta de exámenes');
     }
   }
 
@@ -235,7 +258,8 @@ class ExamenLocalDataSource {
 
   /// Marca un cambio pendiente como aplicado en el backend: elimina la fila
   /// local [idLocal] y, si se recibe, guarda la versión del servidor.
-  Future<void> confirmarSincronizado(String idLocal, ExamenModel? remoto) async {
+  Future<void> confirmarSincronizado(
+      String idLocal, ExamenModel? remoto) async {
     try {
       final Database db = await _bd.bd;
       await db.transaction((Transaction txn) async {
@@ -283,7 +307,8 @@ class ExamenLocalDataSource {
         }
       });
     } on DatabaseException {
-      throw const CacheException('No fue posible guardar la oferta de exámenes');
+      throw const CacheException(
+          'No fue posible guardar la oferta de exámenes');
     }
   }
 }

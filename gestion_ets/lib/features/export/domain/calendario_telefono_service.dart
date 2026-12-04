@@ -49,7 +49,8 @@ class CalendarioTelefonoService {
       calendario.id,
       title: 'ETS · ${examen.unidadAprendizaje}',
       description: 'Examen a Título de Suficiencia\n'
-          'Carrera: ${examen.carreraNombre} (${examen.semestre}.º semestre)\n'
+          'Carrera: ${examen.carreraNombre}'
+          '${examen.tieneSemestre ? ' (${examen.semestre}.º semestre)' : ''}\n'
           'Turno: ${examen.turno.etiqueta}\n'
           'Profesor evaluador: ${examen.profesorEvaluador}',
       location: examen.salonNombre,
@@ -164,8 +165,10 @@ class CalendarioTelefonoService {
       return <String, String>{};
     }
     try {
-      final Map<String, dynamic> decodificado = jsonDecode(crudo) as Map<String, dynamic>;
-      return decodificado.map((String k, dynamic v) => MapEntry<String, String>(k, v as String));
+      final Map<String, dynamic> decodificado =
+          jsonDecode(crudo) as Map<String, dynamic>;
+      return decodificado.map(
+          (String k, dynamic v) => MapEntry<String, String>(k, v as String));
     } on FormatException {
       return <String, String>{};
     }

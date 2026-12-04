@@ -90,8 +90,9 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
     // Al entrar no se lista toda la oferta: primero se pide buscar o elegir
     // semestre/carrera. "Ver toda la oferta" la muestra a quien la quiera.
     final bool mostrarResultados = !filtros.estaVacio || _verTodo;
-    final List<Examen> visibles =
-        mostrarResultados ? (resultados.valueOrNull ?? const <Examen>[]) : const <Examen>[];
+    final List<Examen> visibles = mostrarResultados
+        ? (resultados.valueOrNull ?? const <Examen>[])
+        : const <Examen>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -123,11 +124,14 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
             ChipsFiltrosActivos(
               filtros: filtros,
               carreras: carreras,
-              onQuitarCarrera: () => notificadorFiltros.seleccionarCarrera(null),
-              onQuitarSemestre: () => notificadorFiltros.seleccionarSemestre(null),
+              onQuitarCarrera: () =>
+                  notificadorFiltros.seleccionarCarrera(null),
+              onQuitarSemestre: () =>
+                  notificadorFiltros.seleccionarSemestre(null),
               onQuitarTurno: () => notificadorFiltros.seleccionarTurno(null),
               onQuitarTipoPeriodo: () =>
                   notificadorFiltros.seleccionarTipoPeriodo(null),
+              onQuitarFecha: () => notificadorFiltros.seleccionarFecha(null),
             ),
             const SizedBox(height: 4),
             if (mostrarResultados)
@@ -149,7 +153,8 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
   ) {
     final ColorScheme esquema = Theme.of(context).colorScheme;
     final TextTheme texto = Theme.of(context).textTheme;
-    final FiltrosBusqueda notificador = ref.read(filtrosBusquedaProvider.notifier);
+    final FiltrosBusqueda notificador =
+        ref.read(filtrosBusquedaProvider.notifier);
     final List<Examen> todos = resultados.valueOrNull ?? const <Examen>[];
     final int totalMaterias = agruparPorMateria(todos).length;
 
@@ -205,7 +210,8 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
                   onPressed: () => notificador.seleccionarSemestre(s),
                   child: Text(
                     '$s.º',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 16),
                   ),
                 ),
             ],
@@ -216,13 +222,15 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
             children: <Widget>[
-              Icon(Icons.manage_search_rounded, size: 40, color: esquema.outline),
+              Icon(Icons.manage_search_rounded,
+                  size: 40, color: esquema.outline),
               const SizedBox(height: 8),
               Text(
                 'Escribe el nombre de tu materia o elige una opción para ver '
                 'sus fechas, horarios y salones.',
                 textAlign: TextAlign.center,
-                style: texto.bodyMedium?.copyWith(color: esquema.onSurfaceVariant),
+                style:
+                    texto.bodyMedium?.copyWith(color: esquema.onSurfaceVariant),
               ),
               const SizedBox(height: 8),
               TextButton.icon(
@@ -251,11 +259,18 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Consumer(
             builder: (BuildContext _, WidgetRef refHoja, Widget? __) {
-              final FiltrosExamen filtros = refHoja.watch(filtrosBusquedaProvider);
+              final FiltrosExamen filtros =
+                  refHoja.watch(filtrosBusquedaProvider);
               final FiltrosBusqueda n =
                   refHoja.read(filtrosBusquedaProvider.notifier);
-              final int total =
-                  refHoja.watch(resultadosBusquedaProvider).valueOrNull?.length ?? 0;
+              final int total = refHoja
+                      .watch(resultadosBusquedaProvider)
+                      .valueOrNull
+                      ?.length ??
+                  0;
+              final List<DateTime> dias =
+                  refHoja.watch(diasConExamenesProvider).valueOrNull ??
+                      const <DateTime>[];
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
@@ -267,7 +282,10 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
                     onSemestreCambiado: n.seleccionarSemestre,
                     onTurnoCambiado: n.seleccionarTurno,
                     onTipoPeriodoCambiado: n.seleccionarTipoPeriodo,
+                    dias: dias,
+                    onFechaCambiada: n.seleccionarFecha,
                     onLimpiar: () {
+                      n.seleccionarFecha(null);
                       n.seleccionarCarrera(null);
                       n.seleccionarSemestre(null);
                       n.seleccionarTurno(null);
@@ -364,7 +382,8 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
               ListaMateriasAgrupadas(
                 materias: materias,
                 enMisEts: favoritos,
-                onAbrirDetalle: (Examen examen) => _abrirDetalle(context, examen),
+                onAbrirDetalle: (Examen examen) =>
+                    _abrirDetalle(context, examen),
               ),
           ],
         );
@@ -429,7 +448,9 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
           child: ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(
-              _vistaTabla ? Icons.view_agenda_outlined : Icons.table_chart_outlined,
+              _vistaTabla
+                  ? Icons.view_agenda_outlined
+                  : Icons.table_chart_outlined,
             ),
             title: Text(_vistaTabla ? 'Ver como tarjetas' : 'Ver como tabla'),
           ),

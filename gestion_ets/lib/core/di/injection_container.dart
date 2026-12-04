@@ -14,6 +14,7 @@ import '../../features/catalogs/data/datasources/catalogo_local_datasource.dart'
 import '../../features/catalogs/data/datasources/catalogo_remote_datasource.dart';
 import '../../features/catalogs/data/repositories/catalogo_repository_impl.dart';
 import '../../features/catalogs/domain/repositories/catalogo_repository.dart';
+import '../../features/exams/data/datasources/calendario_firestore_datasource.dart';
 import '../../features/exams/data/datasources/examen_local_datasource.dart';
 import '../../features/exams/data/datasources/examen_remote_datasource.dart';
 import '../../features/exams/data/repositories/examen_repository_impl.dart';
@@ -82,8 +83,11 @@ Future<void> inicializarDependencias() async {
   // --- Feature: exams ---
   sl.registerLazySingleton<ExamenRemoteDataSource>(() => ExamenRemoteDataSource(sl()));
   sl.registerLazySingleton<ExamenLocalDataSource>(() => ExamenLocalDataSource(sl()));
+  sl.registerLazySingleton<CalendarioOficialDataSource>(
+    CalendarioFirestoreDataSource.new,
+  );
   sl.registerLazySingleton<ExamenRepository>(
-    () => ExamenRepositoryImpl(remoto: sl(), local: sl()),
+    () => ExamenRepositoryImpl(remoto: sl(), local: sl(), calendario: sl()),
   );
 
   // --- Feature: catalogs ---

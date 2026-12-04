@@ -60,7 +60,8 @@ abstract final class IcsExportService {
         'SUMMARY:${_escapar('ETS · ${examen.unidadAprendizaje}')}',
         'LOCATION:${_escapar(examen.salonNombre)}',
         'DESCRIPTION:${_escapar('Examen a Título de Suficiencia\n'
-            'Carrera: ${examen.carreraNombre} (${examen.semestre}.º semestre)\n'
+            'Carrera: ${examen.carreraNombre}'
+            '${examen.tieneSemestre ? ' (${examen.semestre}.º semestre)' : ''}\n'
             'Turno: ${examen.turno.etiqueta}\n'
             'Profesor evaluador: ${examen.profesorEvaluador}')}',
         'END:VEVENT',

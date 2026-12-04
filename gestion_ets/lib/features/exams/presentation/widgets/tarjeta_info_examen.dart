@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../domain/entities/examen.dart';
+import 'etiquetas_examen.dart';
+import 'lista_materias_agrupadas.dart' show descripcionMateria;
 
 /// Tarjeta principal del detalle de un ETS: tipo de periodo, materia,
 /// carrera, fecha, horario, salón, profesor, academia e indicaciones.
@@ -58,11 +60,15 @@ class TarjetaInfoExamen extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${examen.carreraNombre} · ${examen.semestre}.º semestre',
+              descripcionMateria(examen),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: esquema.onSurfaceVariant,
                   ),
             ),
+            if (avisosDe(<Examen>[examen]).isNotEmpty) ...<Widget>[
+              const SizedBox(height: 10),
+              EtiquetasAvisoExamen(examenes: <Examen>[examen]),
+            ],
             const Divider(height: 28),
             _filaInfo(
               context,
@@ -80,14 +86,30 @@ class TarjetaInfoExamen extends StatelessWidget {
               context,
               Icons.meeting_room_rounded,
               'Salón / Laboratorio',
-              examen.salonNombre,
+              examen.huboCambioDeSalon
+                  ? '${examen.salonNombre} (cambió; antes ${examen.salonAnterior})'
+                  : examen.salonNombre,
             ),
             _filaInfo(
               context,
               Icons.person_rounded,
-              'Profesor evaluador',
+              'Coordinador',
               examen.profesorEvaluador,
             ),
+            if (examen.coordinadorCorreo.isNotEmpty)
+              _filaInfo(
+                context,
+                Icons.alternate_email_rounded,
+                'Correo del coordinador',
+                examen.coordinadorCorreo,
+              ),
+            if (examen.periodo.isNotEmpty)
+              _filaInfo(
+                context,
+                Icons.date_range_rounded,
+                'Periodo',
+                examen.periodo,
+              ),
             if (examen.academia.isNotEmpty)
               _filaInfo(
                 context,

@@ -5,8 +5,10 @@ import 'package:intl/intl.dart';
 /// inconsistencias entre pantallas.
 abstract final class DateFormatter {
   static final DateFormat _fechaCorta = DateFormat('dd/MM/yyyy', 'es_MX');
-  static final DateFormat _fechaLarga = DateFormat('EEEE d \'de\' MMMM \'de\' y', 'es_MX');
+  static final DateFormat _fechaLarga =
+      DateFormat('EEEE d \'de\' MMMM \'de\' y', 'es_MX');
   static final DateFormat _hora = DateFormat('HH:mm', 'es_MX');
+  static final DateFormat _diaCorto = DateFormat("EEE d 'de' MMM", 'es_MX');
   static final DateFormat _mesAnio = DateFormat('MMMM \'de\' y', 'es_MX');
   static final DateFormat _mesCorto = DateFormat('MMM', 'es_MX');
   static final DateFormat _fechaHoraIso = DateFormat("yyyyMMdd'T'HHmmss");
@@ -22,11 +24,16 @@ abstract final class DateFormatter {
 
   static String hora(DateTime fecha) => _hora.format(fecha);
 
+  /// Día de la semana y fecha corta, p. ej. `vie 28 de ago`.
+  static String diaCorto(DateTime fecha) => _diaCorto.format(fecha);
+
   /// Encabezado del calendario mensual, p. ej. "Junio de 2026" (con la
   /// inicial en mayúscula, que `intl` deja en minúscula para el español).
   static String mesAnio(DateTime fecha) {
     final String texto = _mesAnio.format(fecha);
-    return texto.isEmpty ? texto : '${texto[0].toUpperCase()}${texto.substring(1)}';
+    return texto.isEmpty
+        ? texto
+        : '${texto[0].toUpperCase()}${texto.substring(1)}';
   }
 
   /// Formato `yyyyMMddTHHmmss` requerido por el estándar iCalendar (.ics).

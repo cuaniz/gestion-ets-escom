@@ -3,6 +3,7 @@ import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/examen.dart';
 import '../../domain/repositories/examen_repository.dart';
+import '../datasources/calendario_firestore_datasource.dart';
 import '../datasources/examen_local_datasource.dart';
 import '../datasources/examen_remote_datasource.dart';
 import '../models/examen_model.dart';
@@ -14,17 +15,24 @@ import '../models/examen_model.dart';
 /// - Altas, cambios y bajas van primero al backend; solo si el backend **no
 ///   está disponible** (ver [esFallaDeConexion]) se guardan localmente como
 ///   pendientes. Un rechazo del servidor se propaga como [Failure].
-/// - [sincronizar] sube primero los pendientes y después descarga la oferta,
-///   sin borrar los cambios que siguen en cola.
+/// - [sincronizar] intenta subir los pendientes y después descarga el
+///   calendario oficial (de [CalendarioOficialDataSource], es decir,
+///   Firestore), sin borrar los cambios que siguen en cola.
 class ExamenRepositoryImpl implements ExamenRepository {
   const ExamenRepositoryImpl({
     required ExamenRemoteDataSource remoto,
     required ExamenLocalDataSource local,
+    CalendarioOficialDataSource? calendario,
   })  : _remoto = remoto,
-        _local = local;
+        _local = local,
+        _calendario = calendario;
 
   final ExamenRemoteDataSource _remoto;
   final ExamenLocalDataSource _local;
+
+  /// Fuente del calendario oficial. Si es `null` se descarga de [_remoto]
+  /// (comportamiento anterior, usado en pruebas).
+  final CalendarioOficialDataSource? _calendario;
 
   @override
   Future<List<Examen>> buscarExamenes(FiltrosExamen filtros) async {
@@ -123,8 +131,19 @@ class ExamenRepositoryImpl implements ExamenRepository {
   @override
   Future<void> sincronizar() async {
     try {
-      await _subirPendientes();
-      final List<ExamenModel> remotos = await _remoto.obtenerExamenes();
+      try {
+        await _subirPendientes();
+      } on Exception catch (error) {
+        // Si los cambios del administrador no se pueden subir por falta de
+        // conexión, se quedan en cola y de todos modos se descarga el
+        // calendario (viene de otro servidor).
+        if (_calendario == null || !esFallaDeConexion(error)) {
+          rethrow;
+        }
+      }
+      final List<ExamenModel> remotos = _calendario == null
+          ? await _remoto.obtenerExamenes()
+          : await _calendario.obtenerExamenes();
       await _local.aplicarSincronizados(remotos);
     } on Exception catch (error) {
       throw mapearAFailure(error);

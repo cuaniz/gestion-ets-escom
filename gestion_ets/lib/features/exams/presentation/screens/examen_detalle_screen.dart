@@ -30,8 +30,30 @@ import '../widgets/tarjeta_seguimiento_tramite.dart';
 /// recordarme** lo guarda en *Mis ETS*, lo escribe en el **calendario del
 /// teléfono** y programa la **notificación local** con la anticipación elegida;
 /// si hay traslape o ya está esa materia, ofrece *cambiar* en vez de duplicar.
-/// Incluye **ubicación en mapa**, **seguimiento del trámite SAES/pago** y
-/// **contacto con Gestión Escolar**.
+/// Incluye **correo al coordinador** (con asunto prellenado), **ubicación en
+/// mapa**, **seguimiento del trámite** y **contacto con Gestión Escolar**.
+/// Asunto del correo al coordinador, p. ej.
+/// `ETS Sistemas Operativos (ISC, plan 2020) - periodo 2026-2`.
+String asuntoCorreoCoordinador(Examen examen) {
+  final String carrera = <String>[
+    examen.carreraId.toUpperCase(),
+    if (examen.plan.isNotEmpty) 'plan ${examen.plan}',
+  ].join(', ');
+  return 'ETS ${examen.unidadAprendizaje} ($carrera)'
+      '${examen.periodo.isEmpty ? '' : ' - periodo ${examen.periodo}'}';
+}
+
+/// Cuerpo inicial del correo: saludo y datos del examen; el alumno completa
+/// su nombre, boleta y su duda.
+String cuerpoCorreoCoordinador(Examen examen) =>
+    'Buen día, ${examen.profesorEvaluador}:\n\n'
+    'Le escribo sobre el ETS de ${examen.unidadAprendizaje} '
+    'del ${DateFormatter.fechaLarga(examen.fecha)} '
+    'a las ${DateFormatter.hora(examen.fecha)} h.\n\n'
+    '\n\n'
+    'Nombre: \n'
+    'Boleta: \n';
+
 class ExamenDetalleScreen extends ConsumerWidget {
   const ExamenDetalleScreen({super.key, required this.examenId});
 
@@ -218,6 +240,14 @@ class _Contenido extends ConsumerWidget {
                 icon: const Icon(Icons.event_available_outlined),
                 label: const Text('Agregar a Mis ETS y recordarme'),
               ),
+            if (examen.coordinadorCorreo.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => _escribirAlCoordinador(context),
+                icon: const Icon(Icons.mail_outline_rounded),
+                label: const Text('Escribir al coordinador'),
+              ),
+            ],
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -260,12 +290,27 @@ class _Contenido extends ConsumerWidget {
     final DateTime fin = examen.fecha.add(_duracionExamen);
     final String texto = 'ETS ESCOM · IPN\n'
         'Materia: ${examen.unidadAprendizaje}\n'
-        'Carrera: ${examen.carreraNombre} (${examen.semestre}.º sem)\n'
+        'Carrera: ${examen.carreraNombre}'
+        '${examen.tieneSemestre ? ' (${examen.semestre}.º sem)' : ''}\n'
         'Fecha: ${DateFormatter.fechaLarga(examen.fecha)}\n'
         'Horario: ${DateFormatter.hora(examen.fecha)} – ${DateFormatter.hora(fin)} h (${examen.turno.etiqueta})\n'
         'Salón: ${examen.salonNombre}\n'
-        'Profesor evaluador: ${examen.profesorEvaluador}';
+        'Coordinador: ${examen.profesorEvaluador}';
     await Share.share(texto, subject: 'ETS · ${examen.unidadAprendizaje}');
+  }
+
+  Future<void> _escribirAlCoordinador(BuildContext context) async {
+    try {
+      await LauncherHelper.enviarCorreoSoporte(
+        correoDestino: examen.coordinadorCorreo,
+        asunto: asuntoCorreoCoordinador(examen),
+        cuerpo: cuerpoCorreoCoordinador(examen),
+      );
+    } on Failure catch (f) {
+      if (context.mounted) {
+        mostrarErrorEnSnackbar(context, f);
+      }
+    }
   }
 
   Future<void> _contactarSoporte(
@@ -348,8 +393,9 @@ class _Contenido extends ConsumerWidget {
 
     ResultadoCalendario telefono;
     try {
-      telefono =
-          await ref.read(calendarioTelefonoServiceProvider).agregar(examen, cuentaId);
+      telefono = await ref
+          .read(calendarioTelefonoServiceProvider)
+          .agregar(examen, cuentaId);
     } on Exception {
       telefono = ResultadoCalendario.error;
     }

@@ -3,6 +3,7 @@ import 'package:gestion_ets/core/local/app_database.dart';
 import 'package:gestion_ets/core/network/api_client.dart';
 import 'package:gestion_ets/core/error/exceptions.dart';
 import 'package:gestion_ets/core/error/failures.dart';
+import 'package:gestion_ets/features/exams/data/datasources/calendario_firestore_datasource.dart';
 import 'package:gestion_ets/features/exams/data/datasources/examen_local_datasource.dart';
 import 'package:gestion_ets/features/exams/data/datasources/examen_remote_datasource.dart';
 import 'package:gestion_ets/features/exams/data/models/examen_model.dart';
@@ -137,6 +138,23 @@ class _RemotoEnLinea extends ExamenRemoteDataSource {
   Future<void> eliminar(String id) async {}
 }
 
+/// Calendario oficial (Firestore) simulado.
+class _CalendarioFalso implements CalendarioOficialDataSource {
+  _CalendarioFalso(this.respuesta);
+
+  /// Exámenes a devolver, o una excepción a lanzar.
+  final Object respuesta;
+
+  @override
+  Future<List<ExamenModel>> obtenerExamenes() async {
+    final Object r = respuesta;
+    if (r is Exception) {
+      throw r;
+    }
+    return r as List<ExamenModel>;
+  }
+}
+
 /// Módulo Administrativo · CRUD Completo: Altas, Bajas, Cambios y Consultas de
 /// la oferta de exámenes. Se prueba el flujo offline-first del repositorio.
 void main() {
@@ -226,5 +244,37 @@ void main() {
     await ExamenRepositoryImpl(remoto: _RemotoEnLinea(<ExamenModel>[]), local: local)
         .sincronizar();
     expect(local.estados.containsKey('b1'), isFalse);
+  });
+
+  group('Calendario oficial (Firestore)', () {
+    test('sincronizar descarga el calendario de Firestore aunque el '
+        'backend de cambios no responda', () async {
+      await repo.crear(examenDePrueba(id: 'pendiente'));
+      final ExamenRepository conCalendario = ExamenRepositoryImpl(
+        remoto: _RemotoSinBackend(),
+        local: local,
+        calendario: _CalendarioFalso(<ExamenModel>[
+          ExamenModel.desdeEntidad(examenDePrueba(id: 'oficial')),
+        ]),
+      );
+
+      await conCalendario.sincronizar();
+
+      expect(await local.obtenerPorId('oficial'), isNotNull);
+      // El cambio que no se pudo subir sigue en cola.
+      expect(local.estados['pendiente'], EstadoSync.pendiente);
+    });
+
+    test('si Firestore falla no se borra lo guardado', () async {
+      await local.guardarUno(ExamenModel.desdeEntidad(examenDePrueba(id: 'viejo')));
+      final ExamenRepository conCalendario = ExamenRepositoryImpl(
+        remoto: _RemotoSinBackend(),
+        local: local,
+        calendario: _CalendarioFalso(const NoConnectionException()),
+      );
+
+      await expectLater(conCalendario.sincronizar(), throwsA(isA<Failure>()));
+      expect(await local.obtenerPorId('viejo'), isNotNull);
+    });
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/date_formatter.dart';
 import '../../domain/entities/examen.dart';
+import 'etiquetas_examen.dart';
 import 'lista_resultados_examenes.dart';
 import 'material_profesor.dart';
 
@@ -59,8 +60,46 @@ List<MateriaOfertada> agruparPorMateria(List<Examen> examenes) {
   }).toList();
 }
 
-/// Resultados del buscador: **una tarjeta por materia** con sus horarios
-/// (matutino / vespertino) como opciones; cada opción abre su detalle.
+/// Un día del calendario con las materias que se examinan ese día.
+class DiaDeExamenes {
+  const DiaDeExamenes({required this.dia, required this.materias});
+
+  /// Fecha sin hora.
+  final DateTime dia;
+  final List<MateriaOfertada> materias;
+}
+
+/// Agrupa las materias **por fecha** (el día de su primer horario), en orden
+/// cronológico. Dentro de cada día, por hora y luego por nombre.
+List<DiaDeExamenes> agruparPorFecha(List<MateriaOfertada> materias) {
+  final Map<DateTime, List<MateriaOfertada>> dias =
+      <DateTime, List<MateriaOfertada>>{};
+  for (final MateriaOfertada m in materias) {
+    final DateTime f = m.primera.fecha;
+    dias
+        .putIfAbsent(
+            DateTime(f.year, f.month, f.day), () => <MateriaOfertada>[])
+        .add(m);
+  }
+  final List<DateTime> orden = dias.keys.toList()..sort();
+  return <DiaDeExamenes>[
+    for (final DateTime dia in orden)
+      DiaDeExamenes(
+        dia: dia,
+        materias: dias[dia]!
+          ..sort((MateriaOfertada a, MateriaOfertada b) {
+            final int porHora = a.primera.fecha.compareTo(b.primera.fecha);
+            return porHora != 0
+                ? porHora
+                : a.unidadAprendizaje.compareTo(b.unidadAprendizaje);
+          }),
+      ),
+  ];
+}
+
+/// Resultados del buscador **agrupados por fecha**: un encabezado por día y,
+/// debajo, **una tarjeta por materia** con sus horarios (matutino /
+/// vespertino) como opciones; cada opción abre su detalle.
 class ListaMateriasAgrupadas extends StatelessWidget {
   const ListaMateriasAgrupadas({
     super.key,
@@ -75,21 +114,62 @@ class ListaMateriasAgrupadas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme esquema = Theme.of(context).colorScheme;
+    final TextTheme texto = Theme.of(context).textTheme;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        for (final MateriaOfertada materia in materias)
+        for (final DiaDeExamenes dia in agruparPorFecha(materias)) ...<Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: _TarjetaMateria(
-              materia: materia,
-              enMisEts: enMisEts,
-              onAbrirDetalle: onAbrirDetalle,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.event_rounded, size: 18, color: esquema.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _capitalizar(DateFormatter.fechaLarga(dia.dia)),
+                    style: texto.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: esquema.primary,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${dia.materias.length} '
+                  '${dia.materias.length == 1 ? 'materia' : 'materias'}',
+                  style: texto.labelMedium
+                      ?.copyWith(color: esquema.onSurfaceVariant),
+                ),
+              ],
             ),
           ),
+          for (final MateriaOfertada materia in dia.materias)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: _TarjetaMateria(
+                materia: materia,
+                enMisEts: enMisEts,
+                onAbrirDetalle: onAbrirDetalle,
+              ),
+            ),
+        ],
       ],
     );
   }
+
+  static String _capitalizar(String t) =>
+      t.isEmpty ? t : '${t[0].toUpperCase()}${t.substring(1)}';
 }
+
+/// Texto bajo el nombre de la materia: semestre (si se conoce), carrera y
+/// plan, p. ej. `4.º semestre · Ingeniería en Sistemas Computacionales ·
+/// plan 2020`.
+String descripcionMateria(Examen e) => <String>[
+      if (e.tieneSemestre) '${e.semestre}.º semestre',
+      e.carreraNombre,
+      if (e.plan.isNotEmpty) 'plan ${e.plan}',
+    ].join(' · ');
 
 class _TarjetaMateria extends StatelessWidget {
   const _TarjetaMateria({
@@ -128,14 +208,16 @@ class _TarjetaMateria extends StatelessWidget {
                         materia.unidadAprendizaje,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: texto.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                        style: texto.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${materia.semestre}.º semestre · ${materia.carreraNombre}',
+                        descripcionMateria(primera),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: texto.bodySmall?.copyWith(color: esquema.onSurfaceVariant),
+                        style: texto.bodySmall
+                            ?.copyWith(color: esquema.onSurfaceVariant),
                       ),
                       if (primera.academia.isNotEmpty) ...<Widget>[
                         const SizedBox(height: 2),
@@ -143,11 +225,17 @@ class _TarjetaMateria extends StatelessWidget {
                           primera.academia,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: texto.bodySmall?.copyWith(color: esquema.onSurfaceVariant),
+                          style: texto.bodySmall
+                              ?.copyWith(color: esquema.onSurfaceVariant),
                         ),
                       ],
                       const SizedBox(height: 10),
-                      ResumenMaterialProfesor.deVarios(examenes: materia.opciones),
+                      ResumenMaterialProfesor.deVarios(
+                          examenes: materia.opciones),
+                      if (avisosDe(materia.opciones).isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 6),
+                        EtiquetasAvisoExamen(examenes: materia.opciones),
+                      ],
                     ],
                   ),
                 ),
@@ -160,7 +248,8 @@ class _TarjetaMateria extends StatelessWidget {
               materia.opciones.length == 1
                   ? 'Horario disponible'
                   : 'Elige un horario (${materia.opciones.length})',
-              style: texto.labelMedium?.copyWith(color: esquema.onSurfaceVariant),
+              style:
+                  texto.labelMedium?.copyWith(color: esquema.onSurfaceVariant),
             ),
           ),
           for (final Examen opcion in materia.opciones)
@@ -220,14 +309,16 @@ class _OpcionHorario extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
       subtitle: Text(
-        '${examen.salonNombre} · ${examen.profesorEvaluador}',
+        '${examen.huboCambioDeSalon ? 'Salón ${examen.salonNombre} (antes ${examen.salonAnterior})' : examen.salonNombre}'
+        ' · ${examen.profesorEvaluador}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       trailing: enMisEts
           ? Tooltip(
               message: 'Ya está en Mis ETS',
-              child: Icon(Icons.event_available_rounded, color: esquema.primary),
+              child:
+                  Icon(Icons.event_available_rounded, color: esquema.primary),
             )
           : Icon(Icons.chevron_right_rounded, color: esquema.outline),
       onTap: onTap,
