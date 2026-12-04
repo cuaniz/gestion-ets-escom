@@ -53,6 +53,7 @@ class AppConstants {
   static const String prefPerfilAlumnoEts = 'perfil_alumno_ets';
   static const String prefAnticipacionHoras = 'anticipacion_recordatorio_horas';
   static const String prefModoTema = 'preferencia_modo_tema';
+  static const String prefAvisosGuardados = 'avisos_guardados';
   static const String prefNotificacionesActivas = 'preferencia_notificaciones_activas';
 
   // --- Datos semilla ESCOM (planes de estudio 2020) ---

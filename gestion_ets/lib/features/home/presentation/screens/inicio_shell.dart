@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../../avisos/presentation/avisos_screen.dart';
 import '../../../ets_process/presentation/screens/guia_ets_screen.dart';
 import '../../../exams/presentation/screens/busqueda_screen.dart';
 import '../../../profile/presentation/screens/perfil_screen.dart';
 import 'inicio_screen.dart';
 
 /// Cascarón del **Módulo Público**: Inicio (resumen y agenda de Mis ETS),
-/// Buscador, Guía ETS oficial del IPN/ESCOM y Mi Perfil, tras una barra de
+/// Buscador, Avisos oficiales, Guía ETS oficial del IPN/ESCOM y Mi Perfil, tras una barra de
 /// navegación inferior Material 3.
 class InicioShell extends StatefulWidget {
   const InicioShell({super.key});
@@ -18,7 +19,7 @@ class InicioShell extends StatefulWidget {
 class _InicioShellState extends State<InicioShell> {
   static const int _tabInicio = 0;
   static const int _tabBuscar = 1;
-  static const int _tabGuia = 2;
+  static const int _tabGuia = 3;
 
   int _indiceSeleccionado = _tabInicio;
 
@@ -34,6 +35,7 @@ class _InicioShellState extends State<InicioShell> {
         onIrAGuia: () => _cambiarTab(_tabGuia),
       ),
       const BusquedaScreen(),
+      const AvisosScreen(),
       const GuiaEtsScreen(),
       const PerfilScreen(),
     ];
@@ -56,6 +58,11 @@ class _InicioShellState extends State<InicioShell> {
             icon: Icon(Icons.search_outlined),
             selectedIcon: Icon(Icons.search_rounded),
             label: 'Buscar',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.campaign_outlined),
+            selectedIcon: Icon(Icons.campaign_rounded),
+            label: 'Avisos',
           ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),

@@ -7,7 +7,9 @@ import '../../features/auth/domain/usecases/actualizar_perfil_usecase.dart';
 import '../../features/auth/domain/usecases/login_usecase.dart';
 import '../../features/auth/domain/usecases/recuperar_contrasena_usecase.dart';
 import '../../features/auth/domain/usecases/registrar_usuario_usecase.dart';
+import '../../features/avisos/data/avisos_cache.dart';
 import '../../features/avisos/domain/repositories/avisos_repository.dart';
+import '../../features/avisos/domain/usecases/obtener_avisos_usecase.dart';
 import '../../features/bitacora/domain/registro_bitacora.dart';
 import '../../features/catalogs/domain/repositories/catalogo_repository.dart';
 import '../../features/ets_process/data/ets_proceso_local_datasource.dart';
@@ -95,6 +97,14 @@ final Provider<PeriodosRepository> periodosRepositoryProvider =
 
 final Provider<AvisosRepository> avisosRepositoryProvider =
     Provider<AvisosRepository>((Ref ref) => sl<AvisosRepository>());
+
+final Provider<ObtenerAvisosUseCase> obtenerAvisosUseCaseProvider =
+    Provider<ObtenerAvisosUseCase>(
+  (Ref ref) => ObtenerAvisosUseCase(
+    repositorio: ref.watch(avisosRepositoryProvider),
+    cache: AvisosCachePreferencias(ref.watch(preferenciasProvider)),
+  ),
+);
 
 final Provider<BitacoraRepository> bitacoraRepositoryProvider =
     Provider<BitacoraRepository>((Ref ref) => sl<BitacoraRepository>());
