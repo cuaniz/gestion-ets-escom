@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Textos del widget "Próximo ETS". -->
+    <string name="widget_nombre">Próximo ETS</string>
+    <string name="widget_descripcion">Tu próximo ETS de Mis ETS con su cuenta regresiva</string>
+    <string name="widget_proximo_ets">Tu próximo ETS</string>
+    <string name="widget_sin_ets">Sin ETS próximos</string>
+    <string name="widget_abre_app">Agrégalos en Mis ETS</string>
+    <string name="widget_en_curso">En curso</string>
+</resources>

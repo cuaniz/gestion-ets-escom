@@ -63,6 +63,10 @@ dependencies:
   firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
 
+  # Widget de pantalla de inicio "Próximo ETS" (Android): puente entre Dart
+  # y el widget nativo `ProximoEtsWidget.kt`.
+  home_widget: ^0.10.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

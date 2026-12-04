@@ -18,6 +18,7 @@ import '../../../catalogs/presentation/providers/catalogo_provider.dart';
 import '../../../ets_process/domain/entities/ets_proceso_models.dart';
 import '../../../ets_process/presentation/providers/ets_proceso_provider.dart';
 import '../../../export/domain/calendario_telefono_service.dart';
+import '../../../export/domain/ics_export_service.dart';
 import '../../../favorites/presentation/providers/favoritos_provider.dart';
 import '../../../notifications/presentation/providers/notificacion_provider.dart';
 import '../../domain/entities/examen.dart';
@@ -246,6 +247,12 @@ class _Contenido extends ConsumerWidget {
                 label: const Text('Escribir al coordinador'),
               ),
             ],
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => _exportarIcs(context),
+              icon: const Icon(Icons.ios_share_rounded),
+              label: const Text('Exportar a calendario (.ics)'),
+            ),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -495,6 +502,17 @@ class _Contenido extends ConsumerWidget {
       ),
     );
     return cambiar ?? false;
+  }
+
+  /// Comparte el `.ics` de este examen (Google Calendar, Outlook, etc.).
+  Future<void> _exportarIcs(BuildContext context) async {
+    try {
+      await IcsExportService.exportarExamen(examen);
+    } on Exception {
+      if (context.mounted) {
+        _mostrarAviso(context, 'No se pudo exportar el examen.');
+      }
+    }
   }
 
   Future<void> _quitarDelCalendario(BuildContext context, WidgetRef ref) async {

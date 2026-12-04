@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configuración del widget: tamaño y cada cuánto se redibuja solo.
+     30 minutos (1800000 ms) es el mínimo que permite Android; así la
+     cuenta regresiva en días/horas y el paso al siguiente ETS se
+     actualizan aunque no se abra la app. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_descripcion"
+    android:initialLayout="@layout/widget_proximo_ets"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

@@ -18,18 +18,58 @@ abstract final class IcsExportService {
   static const Duration _duracionExamen = Duration(hours: 2);
 
   /// Genera un archivo `.ics` con [examenes] y lo comparte con el sistema.
-  static Future<void> exportarComoArchivo(List<Examen> examenes) async {
+  static Future<void> exportarComoArchivo(List<Examen> examenes) =>
+      _compartir(
+        examenes,
+        nombreArchivo: 'calendario_ets.ics',
+        asunto: 'Calendario de ETS',
+        texto: 'Calendario de Exámenes a Título de Suficiencia '
+            '(${examenes.length} examen(es))',
+      );
+
+  /// Genera el `.ics` de **un solo examen** (F2.6) y lo comparte; al
+  /// abrirlo, el teléfono ofrece agregarlo a su calendario.
+  static Future<void> exportarExamen(Examen examen) => _compartir(
+        <Examen>[examen],
+        nombreArchivo: nombreArchivoIcs(examen),
+        asunto: 'ETS · ${examen.unidadAprendizaje}',
+        texto: 'ETS de ${examen.unidadAprendizaje}',
+      );
+
+  static Future<void> _compartir(
+    List<Examen> examenes, {
+    required String nombreArchivo,
+    required String asunto,
+    required String texto,
+  }) async {
     final String contenido = _construirIcs(examenes);
     final Directory dir = await getTemporaryDirectory();
-    final File archivo = File('${dir.path}/calendario_ets.ics');
+    final File archivo = File('${dir.path}/$nombreArchivo');
     await archivo.writeAsString(contenido);
 
     await Share.shareXFiles(
       <XFile>[XFile(archivo.path, mimeType: 'text/calendar')],
-      subject: 'Calendario de ETS',
-      text: 'Calendario de Exámenes a Título de Suficiencia '
-          '(${examenes.length} examen(es))',
+      subject: asunto,
+      text: texto,
     );
+  }
+
+  /// Nombre del archivo de un examen: `ets_<materia>.ics`, sin acentos,
+  /// espacios ni signos (p. ej. `ets_calculo_aplicado.ics`).
+  static String nombreArchivoIcs(Examen examen) {
+    const String con = 'áéíóúüñ';
+    const String sin = 'aeiouun';
+    final StringBuffer b = StringBuffer();
+    for (final String c in examen.unidadAprendizaje.toLowerCase().split('')) {
+      final int i = con.indexOf(c);
+      b.write(i >= 0 ? sin[i] : c);
+    }
+    final String base = b
+        .toString()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final String recortado = base.length > 40 ? base.substring(0, 40) : base;
+    return 'ets_${recortado.isEmpty ? examen.id : recortado}.ics';
   }
 
   /// Construye el documento iCalendar (RFC 5545) con un `VEVENT` por examen.
@@ -63,7 +103,8 @@ abstract final class IcsExportService {
             'Carrera: ${examen.carreraNombre}'
             '${examen.tieneSemestre ? ' (${examen.semestre}.º semestre)' : ''}\n'
             'Turno: ${examen.turno.etiqueta}\n'
-            'Profesor evaluador: ${examen.profesorEvaluador}')}',
+            'Coordinador: ${examen.profesorEvaluador}'
+            '${examen.huboCambioDeSalon ? '\nCambió de salón (antes: ${examen.salonAnterior})' : ''}')}',
         'END:VEVENT',
       ]);
     }
