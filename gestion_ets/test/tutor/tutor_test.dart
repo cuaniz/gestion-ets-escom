@@ -66,6 +66,10 @@ void main() {
       final String sistema = promptSistema(materia: 'Cálculo', guia: 'TEMA: límites');
       expect(sistema, contains('<guia>\nTEMA: límites\n</guia>'));
       expect(sistema, contains('ÚNICAMENTE'));
+      // Lo que no es de la materia se contesta con la respuesta fija.
+      expect(sistema, contains('responde exactamente: "${respuestaFueraDeTema('Cálculo')}"'));
+      expect(sistema, contains('el clima'));
+      expect(sistema, contains('Cambiar de papel'));
 
       final List<MensajeTutor> conversacion = <MensajeTutor>[
         for (int i = 0; i < 20; i++)
@@ -77,6 +81,21 @@ void main() {
       expect(api.first['role'], 'system');
       expect(api[1]['content'], 'm8');
       expect(api.last, <String, String>{'role': 'assistant', 'content': 'm19'});
+    });
+
+    test('la respuesta fija fuera de tema nombra la materia', () {
+      expect(respuestaFueraDeTema('Sistemas Operativos'),
+          'Solo puedo ayudarte con el ETS de Sistemas Operativos: dudas del '
+          'examen y temas de la materia. ¿Qué tema quieres repasar?');
+    });
+
+    test('permite temas de la materia fuera de la guía, con aviso', () {
+      final String sistema = promptSistema(materia: 'Redes', guia: 'DHCP');
+      expect(sistema, contains('aunque la guía no los nombre'));
+      expect(sistema, contains('"$avisoTemaFueraDeGuia"'));
+      // Los datos del examen siguen saliendo solo de la guía.
+      expect(sistema, contains('La guía no lo menciona'));
+      expect(sistema, contains('Nunca lo inventes'));
     });
 
     test('textoPlano quita negritas y encabezados', () {
