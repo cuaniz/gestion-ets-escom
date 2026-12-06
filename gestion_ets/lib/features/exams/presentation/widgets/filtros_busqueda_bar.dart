@@ -76,7 +76,7 @@ class _CampoBusquedaEtsState extends State<CampoBusquedaEts> {
               controller: _unidadCtrl,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Busca tu materia (ej. Cálculo)',
+                hintText: 'Busca tu materia',
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _unidadCtrl.text.isEmpty
                     ? null

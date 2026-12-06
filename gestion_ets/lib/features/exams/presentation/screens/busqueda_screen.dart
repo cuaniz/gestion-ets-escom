@@ -25,7 +25,11 @@ import 'examen_detalle_screen.dart';
 /// o semestre, verlos agrupados por materia (o en tabla) y exportar los
 /// resultados (PDF / .ics). La convocatoria vigente se muestra en Inicio.
 class BusquedaScreen extends ConsumerStatefulWidget {
-  const BusquedaScreen({super.key});
+  const BusquedaScreen({super.key, this.volverArriba});
+
+  /// Avisa cuando hay que regresar al principio de la lista (por ejemplo,
+  /// al tocar otra vez "Buscar" en el menú de abajo).
+  final Listenable? volverArriba;
 
   @override
   ConsumerState<BusquedaScreen> createState() => _BusquedaScreenState();
@@ -41,10 +45,21 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_alScrollear);
+    widget.volverArriba?.addListener(_volverArriba);
+  }
+
+  @override
+  void didUpdateWidget(BusquedaScreen anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.volverArriba != widget.volverArriba) {
+      anterior.volverArriba?.removeListener(_volverArriba);
+      widget.volverArriba?.addListener(_volverArriba);
+    }
   }
 
   @override
   void dispose() {
+    widget.volverArriba?.removeListener(_volverArriba);
     _scroll.removeListener(_alScrollear);
     _scroll.dispose();
     super.dispose();
@@ -58,6 +73,7 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
   }
 
   void _volverArriba() {
+    if (!_scroll.hasClients) return;
     _scroll.animateTo(
       0,
       duration: const Duration(milliseconds: 350),

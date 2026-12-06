@@ -52,7 +52,21 @@ class _InicioShellState extends ConsumerState<InicioShell> {
     }
   }
 
+  /// Sube 1 cada vez que se toca "Buscar" estando ya en Buscar; la pantalla
+  /// de búsqueda lo escucha y regresa al principio de la lista.
+  final ValueNotifier<int> _buscarOtraVez = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _buscarOtraVez.dispose();
+    super.dispose();
+  }
+
   void _cambiarTab(int indice) {
+    if (indice == _tabBuscar && _indiceSeleccionado == _tabBuscar) {
+      _buscarOtraVez.value++;
+      return;
+    }
     setState(() => _indiceSeleccionado = indice);
   }
 
@@ -80,7 +94,7 @@ class _InicioShellState extends ConsumerState<InicioShell> {
         onIrABuscar: () => _cambiarTab(_tabBuscar),
         onIrAGuia: () => _cambiarTab(_tabGuia),
       ),
-      const BusquedaScreen(),
+      BusquedaScreen(volverArriba: _buscarOtraVez),
       const AvisosScreen(),
       const GuiaEtsScreen(),
       const PerfilScreen(),
