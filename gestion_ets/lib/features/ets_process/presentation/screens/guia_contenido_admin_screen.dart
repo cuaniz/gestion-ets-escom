@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/widgets/admin_ui.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../domain/entities/ets_proceso_models.dart';
 import '../providers/ets_proceso_provider.dart';
@@ -67,7 +68,8 @@ class _GuiaContenidoAdminScreenState
   }) {
     final TextEditingController t = TextEditingController(text: titulo);
     final TextEditingController d = TextEditingController(text: descripcion);
-    final TextEditingController r = TextEditingController(text: referencia ?? '');
+    final TextEditingController r =
+        TextEditingController(text: referencia ?? '');
     return showDialog<({String titulo, String descripcion, String referencia})>(
       context: context,
       builder: (BuildContext c) => AlertDialog(
@@ -90,7 +92,8 @@ class _GuiaContenidoAdminScreenState
               if (referencia != null)
                 TextField(
                   controller: r,
-                  decoration: const InputDecoration(labelText: 'Referencia (opcional)'),
+                  decoration:
+                      const InputDecoration(labelText: 'Referencia (opcional)'),
                 ),
             ],
           ),
@@ -130,7 +133,8 @@ class _GuiaContenidoAdminScreenState
       return;
     }
     final PasoChecklistInfo paso = PasoChecklistInfo(
-      id: actual?.id ?? idNuevo(r.titulo, _pasos.map((PasoChecklistInfo p) => p.id)),
+      id: actual?.id ??
+          idNuevo(r.titulo, _pasos.map((PasoChecklistInfo p) => p.id)),
       titulo: r.titulo,
       descripcion: r.descripcion,
       referencia: r.referencia,
@@ -201,6 +205,7 @@ class _GuiaContenidoAdminScreenState
   }
 
   Widget _fila({
+    required int numero,
     required String titulo,
     required String subtitulo,
     required VoidCallback onEditar,
@@ -208,28 +213,52 @@ class _GuiaContenidoAdminScreenState
     required VoidCallback onBajar,
     required VoidCallback onQuitar,
   }) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(titulo),
-      subtitle: subtitulo.isEmpty
-          ? null
-          : Text(subtitulo, maxLines: 2, overflow: TextOverflow.ellipsis),
+    return TarjetaAdmin(
+      margen: const EdgeInsets.only(top: 8),
+      relleno: const EdgeInsets.fromLTRB(10, 8, 0, 8),
+      flecha: false,
       onTap: onEditar,
-      trailing: Wrap(
+      child: Row(
         children: <Widget>[
+          CircleAvatar(
+            radius: 14,
+            child: Text('$numero', style: const TextStyle(fontSize: 12)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                TituloTarjeta(titulo),
+                if (subtitulo.isNotEmpty)
+                  Text(
+                    subtitulo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
+          ),
           IconButton(
             tooltip: 'Subir',
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.arrow_upward_rounded),
             onPressed: onSubir,
           ),
           IconButton(
             tooltip: 'Bajar',
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.arrow_downward_rounded),
             onPressed: onBajar,
           ),
           IconButton(
             tooltip: 'Quitar',
-            icon: const Icon(Icons.delete_outline_rounded),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              color: Theme.of(context).colorScheme.error,
+            ),
             onPressed: onQuitar,
           ),
         ],
@@ -239,51 +268,58 @@ class _GuiaContenidoAdminScreenState
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme texto = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Pasos y documentos')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: <Widget>[
-          Row(
+          SeccionFormulario(
+            icono: Icons.format_list_numbered_rounded,
+            titulo: 'Pasos del trámite (${_pasos.length})',
+            descripcion: 'Toca uno para editarlo; usa las flechas para '
+                'cambiar el orden.',
             children: <Widget>[
-              Expanded(child: Text('Pasos del trámite', style: texto.titleMedium)),
-              TextButton.icon(
+              for (int i = 0; i < _pasos.length; i++)
+                _fila(
+                  numero: i + 1,
+                  titulo: _pasos[i].titulo,
+                  subtitulo: _pasos[i].descripcion,
+                  onEditar: () => _editarPaso(i),
+                  onSubir: () => _mover(_pasos, i, -1),
+                  onBajar: () => _mover(_pasos, i, 1),
+                  onQuitar: () => _cambiar(() => _pasos.removeAt(i)),
+                ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
                 onPressed: () => _editarPaso(),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Agregar'),
+                label: const Text('Agregar paso'),
               ),
             ],
           ),
-          for (int i = 0; i < _pasos.length; i++)
-            _fila(
-              titulo: _pasos[i].titulo,
-              subtitulo: _pasos[i].descripcion,
-              onEditar: () => _editarPaso(i),
-              onSubir: () => _mover(_pasos, i, -1),
-              onBajar: () => _mover(_pasos, i, 1),
-              onQuitar: () => _cambiar(() => _pasos.removeAt(i)),
-            ),
-          const Divider(height: 32),
-          Row(
+          SeccionFormulario(
+            icono: Icons.description_outlined,
+            titulo: 'Documentos (${_documentos.length})',
+            descripcion: 'Lo que el alumno debe llevar al trámite.',
             children: <Widget>[
-              Expanded(child: Text('Documentos', style: texto.titleMedium)),
-              TextButton.icon(
+              for (int i = 0; i < _documentos.length; i++)
+                _fila(
+                  numero: i + 1,
+                  titulo: _documentos[i].titulo,
+                  subtitulo: _documentos[i].descripcion,
+                  onEditar: () => _editarDocumento(i),
+                  onSubir: () => _mover(_documentos, i, -1),
+                  onBajar: () => _mover(_documentos, i, 1),
+                  onQuitar: () => _cambiar(() => _documentos.removeAt(i)),
+                ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
                 onPressed: () => _editarDocumento(),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Agregar'),
+                label: const Text('Agregar documento'),
               ),
             ],
           ),
-          for (int i = 0; i < _documentos.length; i++)
-            _fila(
-              titulo: _documentos[i].titulo,
-              subtitulo: _documentos[i].descripcion,
-              onEditar: () => _editarDocumento(i),
-              onSubir: () => _mover(_documentos, i, -1),
-              onBajar: () => _mover(_documentos, i, 1),
-              onQuitar: () => _cambiar(() => _documentos.removeAt(i)),
-            ),
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: !_cambios || _publicando ? null : _publicar,
@@ -294,7 +330,8 @@ class _GuiaContenidoAdminScreenState
           OutlinedButton.icon(
             onPressed: () => _cambiar(() {
               _pasos = List<PasoChecklistInfo>.of(ChecklistOficialEts.pasos);
-              _documentos = List<DocumentoRequisito>.of(ChecklistOficialEts.documentos);
+              _documentos =
+                  List<DocumentoRequisito>.of(ChecklistOficialEts.documentos);
             }),
             icon: const Icon(Icons.restore_rounded),
             label: const Text('Volver al contenido de fábrica'),

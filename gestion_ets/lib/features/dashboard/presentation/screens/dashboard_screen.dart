@@ -26,14 +26,17 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<EstadisticasDashboard> estadisticas = ref.watch(estadisticasDashboardProvider);
+    final AsyncValue<EstadisticasDashboard> estadisticas =
+        ref.watch(estadisticasDashboardProvider);
 
     return RefreshIndicator(
       onRefresh: () => ref.refresh(examenesAdminProvider.future),
       child: estadisticas.when(
         loading: () => const LoadingView(mensaje: 'Calculando estadísticas…'),
         error: (Object error, StackTrace _) => ErrorView(
-          mensaje: error is Failure ? error.message : 'No fue posible calcular las estadísticas',
+          mensaje: error is Failure
+              ? error.message
+              : 'No fue posible calcular las estadísticas',
           onReintentar: () => ref.invalidate(examenesAdminProvider),
         ),
         data: (EstadisticasDashboard datos) => _Contenido(datos: datos),
@@ -51,7 +54,9 @@ class _Contenido extends ConsumerWidget {
     if (lista.isEmpty) {
       return 0;
     }
-    return lista.map((ConteoPorEtiqueta c) => c.total).reduce((int a, int b) => a > b ? a : b);
+    return lista
+        .map((ConteoPorEtiqueta c) => c.total)
+        .reduce((int a, int b) => a > b ? a : b);
   }
 
   @override
@@ -66,58 +71,71 @@ class _Contenido extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
-        const TarjetaUltimoScraper(),
-        const SizedBox(height: 16),
         _tarjetaConvocatoriaAdmin(context, convocatoria),
         const SizedBox(height: 16),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: _tarjetaResumen(
-                context,
-                icono: Icons.event_note_rounded,
-                etiqueta: 'Exámenes programados',
-                valor: '${datos.totalExamenes}',
-                color: esquema.primaryContainer,
-                colorTexto: esquema.onPrimaryContainer,
+        // IntrinsicHeight + stretch: las dos tarjetas quedan del mismo alto.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                child: _tarjetaResumen(
+                  context,
+                  icono: Icons.menu_book_rounded,
+                  etiqueta: 'Materias en el calendario',
+                  valor: '${datos.totalMaterias}',
+                  detalle: datos.totalExamenes != datos.totalMaterias
+                      ? '${datos.totalExamenes} horarios de examen'
+                      : null,
+                  color: esquema.primaryContainer,
+                  colorTexto: esquema.onPrimaryContainer,
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _tarjetaResumen(
-                context,
-                icono: Icons.upcoming_rounded,
-                etiqueta: 'Próximos exámenes',
-                valor: '${datos.proximosExamenes.length}',
-                color: esquema.tertiaryContainer,
-                colorTexto: esquema.onTertiaryContainer,
+              const SizedBox(width: 12),
+              Expanded(
+                child: _tarjetaResumen(
+                  context,
+                  icono: Icons.upcoming_rounded,
+                  etiqueta: 'Próximos exámenes',
+                  valor: '${datos.proximosExamenes.length}',
+                  detalle:
+                      datos.proximosExamenes.isEmpty && datos.totalExamenes > 0
+                          ? 'El periodo ya terminó'
+                          : null,
+                  color: esquema.tertiaryContainer,
+                  colorTexto: esquema.onTertiaryContainer,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         _tarjetaSeccion(
           context,
-          titulo: 'Exámenes programados por carrera',
+          titulo: 'Horarios de examen por carrera',
           contenido: datos.examenesPorCarrera.isEmpty
               ? const Text('Aún no hay exámenes registrados')
               : Column(
                   children: datos.examenesPorCarrera
-                      .map((ConteoPorEtiqueta c) =>
-                          BarraEstadistica(conteo: c, maximo: maximoCarrera, color: esquema.primary))
+                      .map((ConteoPorEtiqueta c) => BarraEstadistica(
+                          conteo: c,
+                          maximo: maximoCarrera,
+                          color: esquema.primary))
                       .toList(),
                 ),
         ),
         const SizedBox(height: 16),
         _tarjetaSeccion(
           context,
-          titulo: 'Exámenes programados por turno',
+          titulo: 'Horarios de examen por turno',
           contenido: datos.examenesPorTurno.isEmpty
               ? const Text('Aún no hay exámenes registrados')
               : Column(
                   children: datos.examenesPorTurno
-                      .map((ConteoPorEtiqueta c) =>
-                          BarraEstadistica(conteo: c, maximo: maximoTurno, color: esquema.tertiary))
+                      .map((ConteoPorEtiqueta c) => BarraEstadistica(
+                          conteo: c,
+                          maximo: maximoTurno,
+                          color: esquema.tertiary))
                       .toList(),
                 ),
         ),
@@ -129,8 +147,10 @@ class _Contenido extends ConsumerWidget {
               ? const Text('Aún no hay exámenes registrados')
               : Column(
                   children: datos.examenesPorTipo
-                      .map((ConteoPorEtiqueta c) =>
-                          BarraEstadistica(conteo: c, maximo: maximoTipo, color: AppTheme.azulEscomClaro))
+                      .map((ConteoPorEtiqueta c) => BarraEstadistica(
+                          conteo: c,
+                          maximo: maximoTipo,
+                          color: AppTheme.azulEscomClaro))
                       .toList(),
                 ),
         ),
@@ -141,8 +161,8 @@ class _Contenido extends ConsumerWidget {
             titulo: 'Exámenes por día de aplicación',
             contenido: Column(
               children: datos.examenesPorDia
-                  .map((ConteoPorEtiqueta c) =>
-                      BarraEstadistica(conteo: c, maximo: maximoDia, color: esquema.secondary))
+                  .map((ConteoPorEtiqueta c) => BarraEstadistica(
+                      conteo: c, maximo: maximoDia, color: esquema.secondary))
                   .toList(),
             ),
           ),
@@ -169,6 +189,9 @@ class _Contenido extends ConsumerWidget {
                       .toList(),
                 ),
         ),
+        const SizedBox(height: 16),
+        // Estado del scraper: informativo, por eso va al final.
+        const TarjetaUltimoScraper(),
       ],
     );
   }
@@ -201,16 +224,18 @@ class _Contenido extends ConsumerWidget {
                     children: <Widget>[
                       Text(
                         'Convocatoria ETS activa',
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: esquema.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: esquema.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
                       ),
                       Text(
                         convocatoria.periodo,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                       ),
                     ],
                   ),
@@ -218,7 +243,8 @@ class _Contenido extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _lineaDato('Inscripción en ventanilla', convocatoria.fechasRegistroSaes),
+            _lineaDato(
+                'Inscripción en ventanilla', convocatoria.fechasRegistroSaes),
             _lineaDato('Pago y validación', convocatoria.fechasPagoValidacion),
             _lineaDato('Aplicación de exámenes', convocatoria.fechasAplicacion),
             _lineaDato(
@@ -226,53 +252,69 @@ class _Contenido extends ConsumerWidget {
               CalculadoraEts.formatearPesos(convocatoria.costoPorExamen),
             ),
             _lineaDato('Gestión Escolar', convocatoria.correoGestionEscolar),
-            const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => _abrirEditorConvocatoria(context, convocatoria),
-                    icon: const Icon(Icons.edit_calendar_rounded),
-                    label: const Text('Convocatoria'),
+            const SizedBox(height: 16),
+            // Cuadrícula de 2 × 2 con botones del mismo tamaño.
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(
+                    child: _BotonAccion(
+                      icono: Icons.edit_calendar_rounded,
+                      texto: 'Editar convocatoria',
+                      destacado: true,
+                      onPressed: () =>
+                          _abrirEditorConvocatoria(context, convocatoria),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const GuiaContenidoAdminScreen(),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _BotonAccion(
+                      icono: Icons.checklist_rounded,
+                      texto: 'Pasos y documentos',
+                      onPressed: () => _abrir(
+                        context,
+                        const GuiaContenidoAdminScreen(),
                       ),
                     ),
-                    icon: const Icon(Icons.checklist_rounded),
-                    label: const Text('Pasos y documentos'),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ElegibilidadAdminScreen(),
-                ),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(
+                    child: _BotonAccion(
+                      icono: Icons.fact_check_rounded,
+                      texto: 'Verificador de elegibilidad',
+                      onPressed: () =>
+                          _abrir(context, const ElegibilidadAdminScreen()),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _BotonAccion(
+                      icono: Icons.flag_outlined,
+                      texto: 'Reportes de tips y grupos',
+                      onPressed: () =>
+                          _abrir(context, const ModeracionScreen()),
+                    ),
+                  ),
+                ],
               ),
-              icon: const Icon(Icons.fact_check_rounded),
-              label: const Text('Verificador de elegibilidad'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ModeracionScreen(),
-                ),
-              ),
-              icon: const Icon(Icons.flag_outlined),
-              label: const Text('Reportes (tips y grupos)'),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  void _abrir(BuildContext context, Widget pantalla) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => pantalla),
     );
   }
 
@@ -314,25 +356,47 @@ class _Contenido extends ConsumerWidget {
     required String valor,
     required Color color,
     required Color colorTexto,
+    String? detalle,
   }) {
+    final TextTheme textos = Theme.of(context).textTheme;
     return Card(
       color: color,
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Icon(icono, color: colorTexto),
-            const SizedBox(height: 12),
-            Text(valor, style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: colorTexto)),
-            Text(etiqueta, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorTexto)),
+            const SizedBox(height: 8),
+            Text(
+              valor,
+              style: textos.headlineMedium?.copyWith(
+                color: colorTexto,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              etiqueta,
+              style: textos.bodyMedium?.copyWith(color: colorTexto),
+            ),
+            if (detalle != null) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                detalle,
+                style: textos.bodySmall?.copyWith(
+                  color: colorTexto.withValues(alpha: 0.75),
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  Widget _tarjetaSeccion(BuildContext context, {required String titulo, required Widget contenido}) {
+  Widget _tarjetaSeccion(BuildContext context,
+      {required String titulo, required Widget contenido}) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -346,6 +410,61 @@ class _Contenido extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// Botón de la cuadrícula de la convocatoria: ícono arriba y texto abajo
+/// (hasta 2 renglones), todos del mismo alto.
+class _BotonAccion extends StatelessWidget {
+  const _BotonAccion({
+    required this.icono,
+    required this.texto,
+    required this.onPressed,
+    this.destacado = false,
+  });
+
+  final IconData icono;
+  final String texto;
+  final VoidCallback onPressed;
+
+  /// El botón principal va relleno; los demás, solo con borde.
+  final bool destacado;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget contenido = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        Icon(icono),
+        const SizedBox(height: 6),
+        Text(
+          texto,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+    final ButtonStyle estilo = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll<Size>(Size.fromHeight(84)),
+      padding: const WidgetStatePropertyAll<EdgeInsets>(
+        EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      ),
+      shape: WidgetStatePropertyAll<OutlinedBorder>(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+    return destacado
+        ? FilledButton.tonal(
+            onPressed: onPressed,
+            style: estilo,
+            child: contenido,
+          )
+        : OutlinedButton(
+            onPressed: onPressed,
+            style: estilo,
+            child: contenido,
+          );
   }
 }
 
@@ -379,7 +498,8 @@ class _DialogoEditarConvocatoriaState
     _registroCtrl = TextEditingController(text: c.fechasRegistroSaes);
     _pagoCtrl = TextEditingController(text: c.fechasPagoValidacion);
     _aplicacionCtrl = TextEditingController(text: c.fechasAplicacion);
-    _costoCtrl = TextEditingController(text: c.costoPorExamen.toStringAsFixed(2));
+    _costoCtrl =
+        TextEditingController(text: c.costoPorExamen.toStringAsFixed(2));
     _cuentaCtrl = TextEditingController(text: c.cuentaPagoInfo);
     _indicacionesCtrl = TextEditingController(text: c.indicacionesGenerales);
     _correoCtrl = TextEditingController(text: c.correoGestionEscolar);
@@ -412,34 +532,41 @@ class _DialogoEditarConvocatoriaState
               children: <Widget>[
                 TextFormField(
                   controller: _periodoCtrl,
-                  decoration: const InputDecoration(labelText: 'Nombre del periodo'),
+                  decoration:
+                      const InputDecoration(labelText: 'Nombre del periodo'),
                   validator: _requerido,
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _registroCtrl,
-                  decoration: const InputDecoration(labelText: 'Fechas de inscripción en ventanilla'),
+                  decoration: const InputDecoration(
+                      labelText: 'Fechas de inscripción en ventanilla'),
                   validator: _requerido,
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _pagoCtrl,
-                  decoration: const InputDecoration(labelText: 'Fechas pago y validación'),
+                  decoration: const InputDecoration(
+                      labelText: 'Fechas pago y validación'),
                   validator: _requerido,
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _aplicacionCtrl,
-                  decoration: const InputDecoration(labelText: 'Fechas aplicación de exámenes'),
+                  decoration: const InputDecoration(
+                      labelText: 'Fechas aplicación de exámenes'),
                   validator: _requerido,
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _costoCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Costo por ETS (MXN)'),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration:
+                      const InputDecoration(labelText: 'Costo por ETS (MXN)'),
                   validator: (String? v) {
-                    final double? numero = double.tryParse((v ?? '').replaceAll(',', '.'));
+                    final double? numero =
+                        double.tryParse((v ?? '').replaceAll(',', '.'));
                     if (numero == null || numero < 0) {
                       return 'Ingresa un monto válido';
                     }
@@ -450,21 +577,24 @@ class _DialogoEditarConvocatoriaState
                 TextFormField(
                   controller: _correoCtrl,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Correo de Gestión Escolar'),
+                  decoration: const InputDecoration(
+                      labelText: 'Correo de Gestión Escolar'),
                   validator: _requerido,
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _cuentaCtrl,
                   maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Instrucciones de pago compactado'),
+                  decoration: const InputDecoration(
+                      labelText: 'Instrucciones de pago compactado'),
                   validator: _requerido,
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _indicacionesCtrl,
                   maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Indicaciones generales'),
+                  decoration: const InputDecoration(
+                      labelText: 'Indicaciones generales'),
                   validator: _requerido,
                 ),
               ],
@@ -475,7 +605,9 @@ class _DialogoEditarConvocatoriaState
       actions: <Widget>[
         TextButton(
           onPressed: () => _publicar(
-            () => ref.read(guiaTramiteProvider.notifier).restablecerConvocatoria(),
+            () => ref
+                .read(guiaTramiteProvider.notifier)
+                .restablecerConvocatoria(),
           ),
           child: const Text('Restablecer'),
         ),
@@ -502,7 +634,8 @@ class _DialogoEditarConvocatoriaState
     if (!(_llave.currentState?.validate() ?? false)) {
       return;
     }
-    final double costo = double.parse(_costoCtrl.text.trim().replaceAll(',', '.'));
+    final double costo =
+        double.parse(_costoCtrl.text.trim().replaceAll(',', '.'));
     final ConvocatoriaEts actualizada = ConvocatoriaEts(
       periodo: _periodoCtrl.text.trim(),
       fechasRegistroSaes: _registroCtrl.text.trim(),
@@ -514,7 +647,9 @@ class _DialogoEditarConvocatoriaState
       correoGestionEscolar: _correoCtrl.text.trim(),
     );
     await _publicar(
-      () => ref.read(guiaTramiteProvider.notifier).actualizarConvocatoria(actualizada),
+      () => ref
+          .read(guiaTramiteProvider.notifier)
+          .actualizarConvocatoria(actualizada),
     );
   }
 
@@ -526,7 +661,8 @@ class _DialogoEditarConvocatoriaState
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Convocatoria publicada para todos los alumnos')),
+          const SnackBar(
+              content: Text('Convocatoria publicada para todos los alumnos')),
         );
       }
     } on Failure catch (falla) {

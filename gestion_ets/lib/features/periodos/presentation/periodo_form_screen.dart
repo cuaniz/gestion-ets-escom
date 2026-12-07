@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/error/failures.dart';
+import '../../../core/widgets/admin_ui.dart';
 import '../../../core/widgets/campo_fecha.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../exams/domain/entities/examen.dart' show TipoPeriodoEts;
@@ -92,7 +93,8 @@ class _PeriodoFormScreenState extends ConsumerState<PeriodoFormScreen> {
     if (_esNuevo && existentes.any((PeriodoEts p) => p.id == periodo.id)) {
       mostrarErrorEnSnackbar(
         context,
-        const ValidacionFailure('Ese periodo ya existe; edítalo desde la lista'),
+        const ValidacionFailure(
+            'Ese periodo ya existe; edítalo desde la lista'),
       );
       return;
     }
@@ -122,7 +124,8 @@ class _PeriodoFormScreenState extends ConsumerState<PeriodoFormScreen> {
     );
     if (confirmar == true) {
       await _ejecutar(
-        () => ref.read(periodosAdminProvider.notifier).eliminar(widget.periodo!),
+        () =>
+            ref.read(periodosAdminProvider.notifier).eliminar(widget.periodo!),
         'Periodo borrado',
       );
     }
@@ -133,75 +136,118 @@ class _PeriodoFormScreenState extends ConsumerState<PeriodoFormScreen> {
     final PeriodoEts? p = widget.periodo;
     final String? errorFechas = validarFechasPeriodo(_resultado());
     return Scaffold(
-      appBar: AppBar(title: Text(_esNuevo ? 'Nuevo periodo' : 'Fechas del periodo')),
+      appBar: AppBar(
+          title: Text(_esNuevo ? 'Nuevo periodo' : 'Fechas del periodo')),
       body: Form(
         key: _formulario,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: <Widget>[
-            if (_esNuevo) ...<Widget>[
-              TextFormField(
-                key: const ValueKey<String>('campo-semestre'),
-                controller: _semestre,
-                decoration: const InputDecoration(
-                  labelText: 'Semestre',
-                  hintText: 'p. ej. 2027-1',
-                ),
-                validator: (String? v) => esPeriodoValido(v ?? '')
-                    ? null
-                    : 'Escribe el semestre como 2027-1 o 2027-2',
-              ),
-              const SizedBox(height: 12),
-              SegmentedButton<TipoPeriodoEts>(
-                segments: const <ButtonSegment<TipoPeriodoEts>>[
-                  ButtonSegment<TipoPeriodoEts>(
-                    value: TipoPeriodoEts.ordinario,
-                    label: Text('Ordinario'),
+            if (_esNuevo)
+              SeccionFormulario(
+                icono: Icons.date_range_outlined,
+                titulo: 'Periodo',
+                children: <Widget>[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const ValueKey<String>('campo-semestre'),
+                    controller: _semestre,
+                    decoration: const InputDecoration(
+                      labelText: 'Semestre',
+                      hintText: 'p. ej. 2027-1',
+                    ),
+                    validator: (String? v) => esPeriodoValido(v ?? '')
+                        ? null
+                        : 'Escribe el semestre como 2027-1 o 2027-2',
                   ),
-                  ButtonSegment<TipoPeriodoEts>(
-                    value: TipoPeriodoEts.especial,
-                    label: Text('Especial'),
+                  const SizedBox(height: 12),
+                  SegmentedButton<TipoPeriodoEts>(
+                    segments: const <ButtonSegment<TipoPeriodoEts>>[
+                      ButtonSegment<TipoPeriodoEts>(
+                        value: TipoPeriodoEts.ordinario,
+                        label: Text('Ordinario'),
+                      ),
+                      ButtonSegment<TipoPeriodoEts>(
+                        value: TipoPeriodoEts.especial,
+                        label: Text('Especial'),
+                      ),
+                    ],
+                    selected: <TipoPeriodoEts>{_tipo},
+                    onSelectionChanged: (Set<TipoPeriodoEts> s) =>
+                        setState(() => _tipo = s.first),
                   ),
                 ],
-                selected: <TipoPeriodoEts>{_tipo},
-                onSelectionChanged: (Set<TipoPeriodoEts> s) =>
-                    setState(() => _tipo = s.first),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      p!.nombre,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    if (p.titulo.isNotEmpty) Text(p.titulo),
+                    EtiquetasTarjeta(
+                      etiquetas: <Widget>[
+                        if (p.vigente)
+                          const EtiquetaEstado(
+                            texto: 'Vigente',
+                            icono: Icons.check_circle_outline_rounded,
+                          ),
+                        EtiquetaDato(
+                          icono: Icons.menu_book_outlined,
+                          texto: p.tieneExamenes
+                              ? '${p.totalMaterias} materias de la página oficial'
+                              : 'Todavía sin materias de la página oficial',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ] else ...<Widget>[
-              Text(p!.nombre, style: Theme.of(context).textTheme.titleLarge),
-              if (p.titulo.isNotEmpty) Text(p.titulo),
-              Text(p.tieneExamenes
-                  ? '${p.totalMaterias} materias de la página oficial'
-                  : 'Todavía sin materias de la página oficial'),
-            ],
-            const SizedBox(height: 20),
-            Text('Inscripción', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            CampoFecha(
-              etiqueta: 'Inicio de inscripción',
-              valor: _inscripcionInicio,
-              onCambio: (DateTime? d) => setState(() => _inscripcionInicio = d),
+            SeccionFormulario(
+              icono: Icons.how_to_reg_outlined,
+              titulo: 'Inscripción',
+              children: <Widget>[
+                const SizedBox(height: 12),
+                CampoFecha(
+                  etiqueta: 'Inicio de inscripción',
+                  valor: _inscripcionInicio,
+                  onCambio: (DateTime? d) =>
+                      setState(() => _inscripcionInicio = d),
+                ),
+                const SizedBox(height: 8),
+                CampoFecha(
+                  etiqueta: 'Fin de inscripción',
+                  valor: _inscripcionFin,
+                  onCambio: (DateTime? d) =>
+                      setState(() => _inscripcionFin = d),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            CampoFecha(
-              etiqueta: 'Fin de inscripción',
-              valor: _inscripcionFin,
-              onCambio: (DateTime? d) => setState(() => _inscripcionFin = d),
-            ),
-            const SizedBox(height: 20),
-            Text('Aplicación de exámenes',
-                style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            CampoFecha(
-              etiqueta: 'Primer día de exámenes',
-              valor: _aplicacionInicio,
-              onCambio: (DateTime? d) => setState(() => _aplicacionInicio = d),
-            ),
-            const SizedBox(height: 8),
-            CampoFecha(
-              etiqueta: 'Último día de exámenes',
-              valor: _aplicacionFin,
-              onCambio: (DateTime? d) => setState(() => _aplicacionFin = d),
+            SeccionFormulario(
+              icono: Icons.edit_calendar_outlined,
+              titulo: 'Aplicación de exámenes',
+              children: <Widget>[
+                const SizedBox(height: 12),
+                CampoFecha(
+                  etiqueta: 'Primer día de exámenes',
+                  valor: _aplicacionInicio,
+                  onCambio: (DateTime? d) =>
+                      setState(() => _aplicacionInicio = d),
+                ),
+                const SizedBox(height: 8),
+                CampoFecha(
+                  etiqueta: 'Último día de exámenes',
+                  valor: _aplicacionFin,
+                  onCambio: (DateTime? d) => setState(() => _aplicacionFin = d),
+                ),
+              ],
             ),
             if (errorFechas != null) ...<Widget>[
               const SizedBox(height: 8),

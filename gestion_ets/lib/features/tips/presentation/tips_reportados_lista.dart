@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/error/failures.dart';
 import '../../../core/utils/date_formatter.dart';
+import '../../../core/widgets/admin_ui.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../domain/tip.dart';
@@ -30,12 +31,9 @@ class TipsReportadosLista extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: <Widget>[
             if (lista.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'No hay tips reportados.',
-                  textAlign: TextAlign.center,
-                ),
+              const VistaVacia(
+                icono: Icons.verified_user_outlined,
+                mensaje: 'No hay tips reportados.',
               ),
             for (final Tip t in lista) _TarjetaModeracion(tip: t),
           ],
@@ -59,35 +57,52 @@ class _TarjetaModeracion extends ConsumerWidget {
     return tip.revisado ? 'Visible · revisado' : 'Visible';
   }
 
+  /// Oculto por los reportes y todavía sin revisar: pide atención.
+  bool get _pendiente => tip.oculto && !tip.revisado;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme esquema = Theme.of(context).colorScheme;
-    final TextStyle? pequeno = Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: esquema.onSurfaceVariant,
-        );
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: esquema.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _pendiente ? esquema.error : esquema.outlineVariant,
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(tip.materia,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
+            TituloTarjeta(tip.materia),
             const SizedBox(height: 4),
             Text(tip.texto),
-            const SizedBox(height: 6),
-            Text(
-              '${tip.reportes} ${tip.reportes == 1 ? 'reporte' : 'reportes'} · '
-              '${tip.utiles} útil · ${DateFormatter.fechaCorta(tip.creadoEn)}',
-              style: pequeno,
-            ),
-            Text(
-              _estado,
-              style: pequeno?.copyWith(
-                color: tip.oculto ? esquema.error : null,
-                fontWeight: FontWeight.w600,
-              ),
+            EtiquetasTarjeta(
+              etiquetas: <Widget>[
+                EtiquetaEstado(
+                  texto: _estado,
+                  icono: tip.oculto
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  tono: tip.oculto ? TonoEstado.alerta : TonoEstado.neutro,
+                ),
+                EtiquetaDato(
+                  icono: Icons.flag_outlined,
+                  texto: '${tip.reportes} '
+                      '${tip.reportes == 1 ? 'reporte' : 'reportes'}',
+                ),
+                EtiquetaDato(
+                  icono: Icons.thumb_up_outlined,
+                  texto: '${tip.utiles} útil',
+                ),
+                EtiquetaDato(
+                  icono: Icons.calendar_today_outlined,
+                  texto: DateFormatter.fechaCorta(tip.creadoEn),
+                ),
+              ],
             ),
             Wrap(
               alignment: WrapAlignment.end,

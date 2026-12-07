@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/widgets/admin_ui.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../domain/entities/materia_oficial.dart';
 import '../providers/calendario_admin_provider.dart';
@@ -184,7 +185,8 @@ class _CorreccionMateriaScreenState
       }
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(exito)));
-      Navigator.of(context).pop();
+      // Devuelve el id para que el calendario resalte esta materia.
+      Navigator.of(context).pop(_m.id);
     } on Failure catch (falla) {
       if (mounted) {
         mostrarErrorEnSnackbar(context, falla);
@@ -194,6 +196,36 @@ class _CorreccionMateriaScreenState
         setState(() => _guardando = false);
       }
     }
+  }
+
+  /// Un campo de texto corregible, con el dato oficial debajo.
+  Widget _campo(CampoCorregible c) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: TextFormField(
+        key: ValueKey<String>('campo-${c.clave}'),
+        controller: _controles[c],
+        maxLines: c == CampoCorregible.nota ? 5 : 1,
+        minLines: 1,
+        keyboardType: c == CampoCorregible.correo
+            ? TextInputType.emailAddress
+            : TextInputType.text,
+        decoration: InputDecoration(
+          labelText: c.etiqueta,
+          helperText:
+              'Oficial: ${_valorOficial(c).isEmpty ? '(vacío)' : _valorOficial(c)}',
+          helperMaxLines: 3,
+          suffixIcon: c == CampoCorregible.fecha
+              ? IconButton(
+                  tooltip: 'Elegir fecha',
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  onPressed: _elegirFecha,
+                )
+              : null,
+        ),
+        validator: (String? v) => _validar(c, v),
+      ),
+    );
   }
 
   @override
@@ -213,69 +245,85 @@ class _CorreccionMateriaScreenState
             ),
             Text(
               '${_m.carrera} · plan ${_m.texto('plan')} · ${_m.texto('periodo')}',
-              style: texto.bodyMedium?.copyWith(color: esquema.onSurfaceVariant),
+              style:
+                  texto.bodyMedium?.copyWith(color: esquema.onSurfaceVariant),
             ),
-            const SizedBox(height: 12),
-            Card(
-              child: SwitchListTile(
-                title: const Text('Ocultar en la app'),
-                subtitle: const Text(
-                  'Los alumnos no la verán (p. ej. si la página la publicó '
-                  'por error). El scraper no la vuelve a mostrar.',
-                ),
-                value: _oculto,
-                onChanged: (bool v) => setState(() => _oculto = v),
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (final CampoCorregible c in _camposDeTexto)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: TextFormField(
-                  key: ValueKey<String>('campo-${c.clave}'),
-                  controller: _controles[c],
-                  maxLines: c == CampoCorregible.nota ? 5 : 1,
-                  minLines: 1,
-                  keyboardType: c == CampoCorregible.correo
-                      ? TextInputType.emailAddress
-                      : TextInputType.text,
-                  decoration: InputDecoration(
-                    labelText: c.etiqueta,
-                    helperText: 'Oficial: ${_valorOficial(c).isEmpty ? '(vacío)' : _valorOficial(c)}',
-                    helperMaxLines: 3,
-                    suffixIcon: c == CampoCorregible.fecha
-                        ? IconButton(
-                            tooltip: 'Elegir fecha',
-                            icon: const Icon(Icons.calendar_month_outlined),
-                            onPressed: _elegirFecha,
-                          )
-                        : null,
+            const SizedBox(height: 4),
+            SeccionFormulario(
+              icono: Icons.visibility_outlined,
+              titulo: 'Visibilidad',
+              children: <Widget>[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Ocultar en la app'),
+                  subtitle: const Text(
+                    'Los alumnos no la verán (p. ej. si la página la publicó '
+                    'por error). El scraper no la vuelve a mostrar.',
                   ),
-                  validator: (String? v) => _validar(c, v),
+                  value: _oculto,
+                  onChanged: (bool v) => setState(() => _oculto = v),
                 ),
-              ),
-            const SizedBox(height: 16),
-            Text(CampoCorregible.requiereProyecto.etiqueta,
-                style: texto.labelLarge),
-            const SizedBox(height: 6),
-            SegmentedButton<int>(
-              segments: const <ButtonSegment<int>>[
-                ButtonSegment<int>(value: 1, label: Text('Sí')),
-                ButtonSegment<int>(value: 0, label: Text('No')),
-                ButtonSegment<int>(value: -1, label: Text('No lo dice')),
               ],
-              selected: <int>{
-                _requiereProyecto == null ? -1 : (_requiereProyecto! ? 1 : 0),
-              },
-              onSelectionChanged: (Set<int> s) => setState(() {
-                _requiereProyecto = s.first == -1 ? null : s.first == 1;
-              }),
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(CampoCorregible.requiereCorreo.etiqueta),
-              value: _requiereCorreo,
-              onChanged: (bool v) => setState(() => _requiereCorreo = v),
+            SeccionFormulario(
+              icono: Icons.event_note_outlined,
+              titulo: 'Fecha, horario y salón',
+              descripcion: 'Debajo de cada campo se ve el dato oficial.',
+              children: <Widget>[
+                _campo(CampoCorregible.fecha),
+                _campo(CampoCorregible.franjas),
+                _campo(CampoCorregible.salon),
+              ],
+            ),
+            SeccionFormulario(
+              icono: Icons.person_outline_rounded,
+              titulo: 'Coordinador',
+              children: <Widget>[
+                _campo(CampoCorregible.coordinador),
+                _campo(CampoCorregible.correo),
+              ],
+            ),
+            SeccionFormulario(
+              icono: Icons.link_rounded,
+              titulo: 'Enlaces y nota',
+              children: <Widget>[
+                _campo(CampoCorregible.proyectoUrl),
+                _campo(CampoCorregible.guiaUrl),
+                _campo(CampoCorregible.nota),
+              ],
+            ),
+            SeccionFormulario(
+              icono: Icons.assignment_outlined,
+              titulo: 'Requisitos',
+              children: <Widget>[
+                const SizedBox(height: 12),
+                Text(
+                  CampoCorregible.requiereProyecto.etiqueta,
+                  style: texto.labelLarge,
+                ),
+                const SizedBox(height: 6),
+                SegmentedButton<int>(
+                  segments: const <ButtonSegment<int>>[
+                    ButtonSegment<int>(value: 1, label: Text('Sí')),
+                    ButtonSegment<int>(value: 0, label: Text('No')),
+                    ButtonSegment<int>(value: -1, label: Text('No lo dice')),
+                  ],
+                  selected: <int>{
+                    _requiereProyecto == null
+                        ? -1
+                        : (_requiereProyecto! ? 1 : 0),
+                  },
+                  onSelectionChanged: (Set<int> s) => setState(() {
+                    _requiereProyecto = s.first == -1 ? null : s.first == 1;
+                  }),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(CampoCorregible.requiereCorreo.etiqueta),
+                  value: _requiereCorreo,
+                  onChanged: (bool v) => setState(() => _requiereCorreo = v),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             FilledButton.icon(

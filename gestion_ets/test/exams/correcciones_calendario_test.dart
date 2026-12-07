@@ -10,7 +10,9 @@ import 'package:gestion_ets/features/exams/domain/entities/materia_oficial.dart'
 import 'package:gestion_ets/features/exams/domain/repositories/calendario_admin_repository.dart';
 import 'package:gestion_ets/features/exams/presentation/providers/calendario_admin_provider.dart';
 import 'package:gestion_ets/features/exams/presentation/providers/examen_search_provider.dart';
+import 'package:gestion_ets/features/exams/presentation/screens/calendario_admin_screen.dart';
 import 'package:gestion_ets/features/exams/presentation/screens/correccion_materia_screen.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 /// Datos oficiales de una materia (como los deja el scraper).
 Map<String, Object?> oficial() => <String, Object?>{
@@ -44,7 +46,8 @@ class _RepoFalso implements CalendarioAdminRepository {
   Failure? fallar;
 
   @override
-  Future<List<MateriaOficial>> materiasVigentes() async => materias;
+  Future<List<MateriaOficial>> materiasVigentes() async =>
+      ordenarMaterias(materias);
 
   @override
   Future<void> guardarCorreccion(
@@ -58,10 +61,24 @@ class _RepoFalso implements CalendarioAdminRepository {
     idGuardado = id;
     correccionesGuardadas = correcciones;
     ocultoGuardado = oculto;
+    // Como la nube: la siguiente lectura ya trae la corrección.
+    materias = <MateriaOficial>[
+      for (final MateriaOficial m in materias)
+        m.id == id
+            ? MateriaOficial(
+                id: id,
+                oficial: m.oficial,
+                correcciones: correcciones,
+                oculto: oculto,
+              )
+            : m,
+    ];
   }
 }
 
 void main() {
+  setUpAll(() => initializeDateFormatting('es_MX'));
+
   group('calcularCorrecciones', () {
     test('solo guarda lo que cambió', () {
       final Map<String, Object?> editado = <String, Object?>{
@@ -267,5 +284,75 @@ void main() {
       expect(find.text('Sin conexión a internet'), findsOneWidget);
       expect(find.text('Corregir materia'), findsOneWidget);
     });
+  });
+
+  group('calendario del administrador', () {
+    late _RepoFalso repo;
+
+    Future<void> abrirCalendario(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          calendarioAdminRepositoryProvider.overrideWithValue(repo),
+          sincronizacionExamenesProvider.overrideWith((Ref ref) async => null),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: CalendarioAdminScreen()),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    setUp(() {
+      repo = _RepoFalso()
+        ..materias = <MateriaOficial>[
+          MateriaOficial(id: 'so', oficial: oficial()),
+          MateriaOficial(
+            id: 'redes',
+            oficial: <String, Object?>{...oficial(), 'materia': 'REDES'},
+            correcciones: const <String, Object?>{'fecha': '2026-08-27'},
+          ),
+        ];
+    });
+
+    testWidgets('agrupa por día y marca las corregidas con texto',
+        (WidgetTester tester) async {
+      await abrirCalendario(tester);
+
+      expect(find.text('Jueves 27 de agosto de 2026'), findsOneWidget);
+      expect(find.text('Viernes 28 de agosto de 2026'), findsOneWidget);
+      expect(find.text('1 materia'), findsNWidgets(2));
+      expect(find.text('Corregida'), findsOneWidget);
+      expect(find.text('1 corregidas u ocultas'), findsOneWidget);
+    });
+
+    testWidgets('al cambiar la fecha la materia pasa al otro día',
+        (WidgetTester tester) async {
+      await abrirCalendario(tester);
+
+      await tester.tap(find.text('SISTEMAS OPERATIVOS'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey<String>('campo-fecha')), '2026-08-27');
+      await tester.tap(find.text('Guardar corrección'));
+      await tester.pumpAndSettle();
+
+      expect(repo.correccionesGuardadas, <String, Object?>{'fecha': '2026-08-27'});
+      expect(find.text('Viernes 28 de agosto de 2026'), findsNothing);
+      expect(find.text('2 materias'), findsOneWidget);
+      expect(find.text('Corregida'), findsNWidgets(2));
+
+      // El resaltado se quita solo después de unos segundos.
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  test('tituloDia: fecha larga con mayúscula, o el texto si no se lee', () {
+    expect(tituloDia('2026-08-28'), 'Viernes 28 de agosto de 2026');
+    expect(tituloDia(''), 'Sin fecha');
+    expect(tituloDia('pronto'), 'pronto');
   });
 }

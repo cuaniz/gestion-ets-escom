@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/widgets/admin_ui.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../domain/entities/elegibilidad.dart';
 import '../../domain/entities/ets_proceso_models.dart';
@@ -107,7 +108,8 @@ class _ElegibilidadAdminScreenState
       texto: texto.text.trim(),
       ayuda: ayuda.text.trim(),
     );
-    _cambiar(() => i == null ? _preguntas.add(pregunta) : _preguntas[i] = pregunta);
+    _cambiar(
+        () => i == null ? _preguntas.add(pregunta) : _preguntas[i] = pregunta);
   }
 
   /// Al quitar una pregunta también se quita de las condiciones.
@@ -185,108 +187,135 @@ class _ElegibilidadAdminScreenState
     }
   }
 
-  Widget _botones({
+  /// Fila que se puede editar (al tocarla), mover y quitar.
+  Widget _filaOrdenable({
+    required Widget inicio,
+    required String titulo,
+    required String subtitulo,
+    required VoidCallback onEditar,
     required VoidCallback onSubir,
     required VoidCallback onBajar,
     required VoidCallback onQuitar,
-  }) =>
-      Wrap(
+  }) {
+    return TarjetaAdmin(
+      margen: const EdgeInsets.only(top: 8),
+      relleno: const EdgeInsets.fromLTRB(10, 8, 0, 8),
+      flecha: false,
+      onTap: onEditar,
+      child: Row(
         children: <Widget>[
+          inicio,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                TituloTarjeta(titulo),
+                if (subtitulo.isNotEmpty)
+                  Text(
+                    subtitulo,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
+          ),
           IconButton(
             tooltip: 'Subir',
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.arrow_upward_rounded),
             onPressed: onSubir,
           ),
           IconButton(
             tooltip: 'Bajar',
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.arrow_downward_rounded),
             onPressed: onBajar,
           ),
           IconButton(
             tooltip: 'Quitar',
-            icon: const Icon(Icons.delete_outline_rounded),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              color: Theme.of(context).colorScheme.error,
+            ),
             onPressed: onQuitar,
           ),
         ],
-      );
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme texto = Theme.of(context).textTheme;
     final ColorScheme esquema = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Verificador de elegibilidad')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: <Widget>[
-          Row(
+          SeccionFormulario(
+            icono: Icons.quiz_outlined,
+            titulo: 'Preguntas (${_preguntas.length})',
+            descripcion:
+                'Se hacen en este orden y solo las que cambian el resultado.',
             children: <Widget>[
-              Expanded(child: Text('Preguntas', style: texto.titleMedium)),
-              TextButton.icon(
+              for (int i = 0; i < _preguntas.length; i++)
+                _filaOrdenable(
+                  inicio: CircleAvatar(
+                    radius: 14,
+                    child:
+                        Text('${i + 1}', style: const TextStyle(fontSize: 12)),
+                  ),
+                  titulo: _preguntas[i].texto,
+                  subtitulo: _preguntas[i].ayuda,
+                  onEditar: () => _editarPregunta(i),
+                  onSubir: () => _mover(_preguntas, i, -1),
+                  onBajar: () => _mover(_preguntas, i, 1),
+                  onQuitar: () => _quitarPregunta(i),
+                ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
                 onPressed: () => _editarPregunta(),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Agregar'),
+                label: const Text('Agregar pregunta'),
               ),
             ],
           ),
-          Text(
-            'Se hacen en este orden y solo las que cambian el resultado.',
-            style: texto.bodySmall,
-          ),
-          for (int i = 0; i < _preguntas.length; i++)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(_preguntas[i].texto),
-              subtitle: _preguntas[i].ayuda.isEmpty
-                  ? null
-                  : Text(_preguntas[i].ayuda, maxLines: 2),
-              onTap: () => _editarPregunta(i),
-              trailing: _botones(
-                onSubir: () => _mover(_preguntas, i, -1),
-                onBajar: () => _mover(_preguntas, i, 1),
-                onQuitar: () => _quitarPregunta(i),
-              ),
-            ),
-          const Divider(height: 32),
-          Row(
+          SeccionFormulario(
+            icono: Icons.rule_rounded,
+            titulo: 'Reglas (${_reglas.length})',
+            descripcion: 'Se revisan de arriba hacia abajo; gana la primera '
+                'que coincide. Si ninguna coincide se pide consultar a '
+                'Gestión Escolar.',
             children: <Widget>[
-              Expanded(child: Text('Reglas', style: texto.titleMedium)),
-              TextButton.icon(
+              for (int i = 0; i < _reglas.length; i++)
+                _filaOrdenable(
+                  inicio: Icon(
+                    _reglas[i].elegible
+                        ? Icons.verified_rounded
+                        : Icons.block_rounded,
+                    color:
+                        _reglas[i].elegible ? esquema.primary : esquema.error,
+                  ),
+                  titulo: '${i + 1}. ${_reglas[i].titulo}',
+                  subtitulo: _reglas[i].cuando.isEmpty
+                      ? 'Sin condiciones (agrega al menos una)'
+                      : 'Si: ${_resumenCondiciones(_reglas[i])}',
+                  onEditar: () => _editarRegla(i),
+                  onSubir: () => _mover(_reglas, i, -1),
+                  onBajar: () => _mover(_reglas, i, 1),
+                  onQuitar: () => _cambiar(() => _reglas.removeAt(i)),
+                ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
                 onPressed: () => _editarRegla(),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Agregar'),
+                label: const Text('Agregar regla'),
               ),
             ],
           ),
-          Text(
-            'Se revisan de arriba hacia abajo; gana la primera que coincide. '
-            'Si ninguna coincide se pide consultar a Gestión Escolar.',
-            style: texto.bodySmall,
-          ),
-          for (int i = 0; i < _reglas.length; i++)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                _reglas[i].elegible
-                    ? Icons.verified_rounded
-                    : Icons.block_rounded,
-                color: _reglas[i].elegible ? esquema.primary : esquema.error,
-              ),
-              title: Text('${i + 1}. ${_reglas[i].titulo}'),
-              subtitle: Text(
-                _reglas[i].cuando.isEmpty
-                    ? 'Sin condiciones (agrega al menos una)'
-                    : 'Si: ${_resumenCondiciones(_reglas[i])}',
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: () => _editarRegla(i),
-              trailing: _botones(
-                onSubir: () => _mover(_reglas, i, -1),
-                onBajar: () => _mover(_reglas, i, 1),
-                onQuitar: () => _cambiar(() => _reglas.removeAt(i)),
-              ),
-            ),
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: !_cambios || _publicando ? null : _publicar,
@@ -435,7 +464,8 @@ class _ReglaElegibilidadFormScreenState
           TextField(
             key: const ValueKey<String>('regla-titulo'),
             controller: _titulo,
-            decoration: const InputDecoration(labelText: 'Título del resultado'),
+            decoration:
+                const InputDecoration(labelText: 'Título del resultado'),
           ),
           TextField(
             controller: _detalle,

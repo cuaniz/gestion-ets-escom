@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/error/failures.dart';
 import '../../../core/utils/date_formatter.dart';
+import '../../../core/widgets/admin_ui.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../domain/entities/periodo_ets.dart';
@@ -15,7 +16,8 @@ class PeriodosAdminScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<PeriodoEts>> periodos = ref.watch(periodosAdminProvider);
+    final AsyncValue<List<PeriodoEts>> periodos =
+        ref.watch(periodosAdminProvider);
     return Scaffold(
       body: periodos.when(
         loading: () => const LoadingView(mensaje: 'Cargando periodos…'),
@@ -28,16 +30,13 @@ class PeriodosAdminScreen extends ConsumerWidget {
         data: (List<PeriodoEts> lista) => RefreshIndicator(
           onRefresh: () => ref.refresh(periodosAdminProvider.future),
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 88),
+            padding: const EdgeInsets.only(top: 8, bottom: 96),
             children: <Widget>[
               if (lista.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text(
-                    'No hay periodos. El scraper crea uno cuando la página '
-                    'publica el calendario, o puedes crearlo tú.',
-                    textAlign: TextAlign.center,
-                  ),
+                const VistaVacia(
+                  icono: Icons.date_range_outlined,
+                  mensaje: 'No hay periodos. El scraper crea uno cuando la '
+                      'página publica el calendario, o puedes crearlo tú.',
                 ),
               for (final PeriodoEts p in lista) _FilaPeriodo(periodo: p),
             ],
@@ -80,28 +79,62 @@ class _FilaPeriodo extends StatelessWidget {
 
   final PeriodoEts periodo;
 
+  /// `05/01/2027 – 09/01/2027`, o vacío si no hay ninguna de las dos.
+  static String _rango(DateTime? a, DateTime? b) {
+    if (a == null && b == null) {
+      return '';
+    }
+    final String inicio = a == null ? '?' : DateFormatter.fechaCorta(a);
+    final String fin = b == null ? '?' : DateFormatter.fechaCorta(b);
+    return '$inicio – $fin';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: ListTile(
-        title: Text(periodo.nombre),
-        subtitle: Text(
-          '${periodo.tieneExamenes ? '${periodo.totalMaterias} materias' : 'Sin materias todavía'}\n'
-          '${resumenFechasPeriodo(periodo)}',
+    final String inscripcion =
+        _rango(periodo.inscripcionInicio, periodo.inscripcionFin);
+    final String examenes =
+        _rango(periodo.aplicacionInicio, periodo.aplicacionFin);
+    return TarjetaAdmin(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PeriodoFormScreen(periodo: periodo),
         ),
-        isThreeLine: true,
-        trailing: periodo.vigente
-            ? const Chip(
-                label: Text('Vigente'),
-                visualDensity: VisualDensity.compact,
-              )
-            : null,
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => PeriodoFormScreen(periodo: periodo),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          TituloTarjeta(periodo.nombre),
+          EtiquetasTarjeta(
+            etiquetas: <Widget>[
+              if (periodo.vigente)
+                const EtiquetaEstado(
+                  texto: 'Vigente',
+                  icono: Icons.check_circle_outline_rounded,
+                ),
+              EtiquetaDato(
+                icono: Icons.menu_book_outlined,
+                texto: periodo.tieneExamenes
+                    ? '${periodo.totalMaterias} materias'
+                    : 'Sin materias todavía',
+              ),
+              EtiquetaDato(
+                icono: Icons.how_to_reg_outlined,
+                texto: inscripcion.isEmpty ? '' : 'Inscripción: $inscripcion',
+              ),
+              EtiquetaDato(
+                icono: Icons.edit_calendar_outlined,
+                texto: examenes.isEmpty ? '' : 'Exámenes: $examenes',
+              ),
+              if (inscripcion.isEmpty && examenes.isEmpty)
+                const EtiquetaEstado(
+                  texto: 'Sin fechas del trámite',
+                  icono: Icons.info_outline_rounded,
+                  tono: TonoEstado.neutro,
+                ),
+            ],
           ),
-        ),
+        ],
       ),
     );
   }

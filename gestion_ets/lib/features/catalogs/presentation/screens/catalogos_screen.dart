@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/widgets/admin_ui.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../domain/entities/carrera.dart';
@@ -18,20 +19,31 @@ class CatalogosScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: const Text('Catálogos'),
-          bottom: const TabBar(
-            tabs: <Widget>[
-              Tab(text: 'Carreras', icon: Icon(Icons.school_outlined)),
-              Tab(text: 'Edificios y salones', icon: Icon(Icons.meeting_room_outlined)),
-            ],
+      // Solo las pestañas: el título "Catálogos" ya lo pone la barra del
+      // panel (antes se veía dos veces).
+      child: Column(
+        children: <Widget>[
+          // Mismo azul que la barra de arriba: el tema pinta las pestañas
+          // en blanco, pensadas para ir sobre ese color.
+          Material(
+            color: Theme.of(context).appBarTheme.backgroundColor ??
+                Theme.of(context).colorScheme.primary,
+            child: const TabBar(
+              tabs: <Widget>[
+                Tab(text: 'Carreras', icon: Icon(Icons.school_outlined)),
+                Tab(
+                  text: 'Edificios y salones',
+                  icon: Icon(Icons.meeting_room_outlined),
+                ),
+              ],
+            ),
           ),
-        ),
-        body: const TabBarView(
-          children: <Widget>[_TabCarreras(), _TabSalones()],
-        ),
+          const Expanded(
+            child: TabBarView(
+              children: <Widget>[_TabCarreras(), _TabSalones()],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -46,7 +58,8 @@ class _TabCarreras extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<Carrera>> carreras = ref.watch(carrerasCatalogoProvider);
+    final AsyncValue<List<Carrera>> carreras =
+        ref.watch(carrerasCatalogoProvider);
 
     ref.listen<AsyncValue<List<Carrera>>>(carrerasCatalogoProvider, (
       AsyncValue<List<Carrera>>? anterior,
@@ -62,40 +75,35 @@ class _TabCarreras extends ConsumerWidget {
       body: carreras.when(
         loading: () => const LoadingView(mensaje: 'Cargando carreras…'),
         error: (Object error, StackTrace _) => ErrorView(
-          mensaje: error is Failure ? error.message : 'No fue posible cargar las carreras',
+          mensaje: error is Failure
+              ? error.message
+              : 'No fue posible cargar las carreras',
           onReintentar: () => ref.invalidate(carrerasCatalogoProvider),
         ),
         data: (List<Carrera> lista) => lista.isEmpty
-            ? const _ListaVacia(
-                mensaje: 'Aún no hay carreras registradas.\nUsa el botón "+" para dar de alta la primera.',
+            ? const VistaVacia(
+                icono: Icons.school_outlined,
+                mensaje: 'Aún no hay carreras registradas.\nUsa el botón '
+                    '"Nueva carrera" para dar de alta la primera.',
               )
             : ListView.separated(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+                padding: const EdgeInsets.only(top: 12, bottom: 96),
                 itemCount: lista.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                separatorBuilder: (_, __) => const SizedBox(height: 4),
                 itemBuilder: (BuildContext context, int indice) {
                   final Carrera carrera = lista[indice];
-                  return Card(
-                    child: ListTile(
-                      leading: CircleAvatar(child: Text(carrera.clave)),
-                      title: Text(carrera.nombre),
-                      subtitle: Text('Clave: ${carrera.clave}'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          IconButton(
-                            tooltip: 'Editar',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _abrirFormularioCarrera(context, ref, carrera: carrera),
-                          ),
-                          IconButton(
-                            tooltip: 'Eliminar',
-                            icon: Icon(Icons.delete_outline_rounded, color: Theme.of(context).colorScheme.error),
-                            onPressed: () => _confirmarEliminarCarrera(context, ref, carrera),
-                          ),
-                        ],
-                      ),
-                    ),
+                  return _FilaCatalogo(
+                    inicial: Text(carrera.clave),
+                    titulo: carrera.nombre,
+                    etiquetas: <Widget>[
+                      EtiquetaDato(
+                          icono: Icons.tag_rounded,
+                          texto: 'Clave ${carrera.clave}'),
+                    ],
+                    onEditar: () =>
+                        _abrirFormularioCarrera(context, ref, carrera: carrera),
+                    onEliminar: () =>
+                        _confirmarEliminarCarrera(context, ref, carrera),
                   );
                 },
               ),
@@ -109,23 +117,29 @@ class _TabCarreras extends ConsumerWidget {
     );
   }
 
-  Future<void> _abrirFormularioCarrera(BuildContext context, WidgetRef ref, {Carrera? carrera}) {
+  Future<void> _abrirFormularioCarrera(BuildContext context, WidgetRef ref,
+      {Carrera? carrera}) {
     return showDialog<void>(
       context: context,
       builder: (_) => _FormularioCarrera(carrera: carrera),
     );
   }
 
-  Future<void> _confirmarEliminarCarrera(BuildContext context, WidgetRef ref, Carrera carrera) async {
+  Future<void> _confirmarEliminarCarrera(
+      BuildContext context, WidgetRef ref, Carrera carrera) async {
     final bool? confirmar = await showDialog<bool>(
       context: context,
       builder: (BuildContext contexto) => AlertDialog(
         title: const Text('Eliminar carrera'),
-        content: Text('¿Seguro que deseas eliminar "${carrera.nombre}" del catálogo?'),
+        content: Text(
+            '¿Seguro que deseas eliminar "${carrera.nombre}" del catálogo?'),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(contexto).pop(false), child: const Text('Cancelar')),
+          TextButton(
+              onPressed: () => Navigator.of(contexto).pop(false),
+              child: const Text('Cancelar')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(contexto).colorScheme.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(contexto).colorScheme.error),
             onPressed: () => Navigator.of(contexto).pop(true),
             child: const Text('Eliminar'),
           ),
@@ -183,7 +197,8 @@ class _FormularioCarreraState extends ConsumerState<_FormularioCarrera> {
             TextFormField(
               controller: _claveCtrl,
               textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(labelText: 'Clave (p. ej. ISC)'),
+              decoration:
+                  const InputDecoration(labelText: 'Clave (p. ej. ISC)'),
               validator: _requerido,
             ),
             const SizedBox(height: 12),
@@ -196,32 +211,40 @@ class _FormularioCarreraState extends ConsumerState<_FormularioCarrera> {
         ),
       ),
       actions: <Widget>[
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
+        TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar')),
         FilledButton(
           onPressed: _enviando ? null : _guardar,
           child: _enviando
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2))
               : const Text('Guardar'),
         ),
       ],
     );
   }
 
-  String? _requerido(String? valor) => (valor == null || valor.trim().isEmpty) ? 'Campo obligatorio' : null;
+  String? _requerido(String? valor) =>
+      (valor == null || valor.trim().isEmpty) ? 'Campo obligatorio' : null;
 
   Future<void> _guardar() async {
     if (!(_llave.currentState?.validate() ?? false)) {
       return;
     }
     final Carrera carrera = Carrera(
-      id: widget.carrera?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      id: widget.carrera?.id ??
+          DateTime.now().microsecondsSinceEpoch.toString(),
       clave: _claveCtrl.text.trim().toUpperCase(),
       nombre: _nombreCtrl.text.trim(),
     );
 
     setState(() => _enviando = true);
     try {
-      final CarrerasCatalogo notificador = ref.read(carrerasCatalogoProvider.notifier);
+      final CarrerasCatalogo notificador =
+          ref.read(carrerasCatalogoProvider.notifier);
       if (_esEdicion) {
         await notificador.actualizar(carrera);
       } else {
@@ -263,40 +286,42 @@ class _TabSalones extends ConsumerWidget {
       body: salones.when(
         loading: () => const LoadingView(mensaje: 'Cargando salones…'),
         error: (Object error, StackTrace _) => ErrorView(
-          mensaje: error is Failure ? error.message : 'No fue posible cargar los salones',
+          mensaje: error is Failure
+              ? error.message
+              : 'No fue posible cargar los salones',
           onReintentar: () => ref.invalidate(salonesCatalogoProvider),
         ),
         data: (List<Salon> lista) => lista.isEmpty
-            ? const _ListaVacia(
-                mensaje: 'Aún no hay salones registrados.\nUsa el botón "+" para dar de alta el primero.',
+            ? const VistaVacia(
+                icono: Icons.meeting_room_outlined,
+                mensaje: 'Aún no hay salones registrados.\nUsa el botón '
+                    '"Nuevo salón" para dar de alta el primero.',
               )
             : ListView.separated(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+                padding: const EdgeInsets.only(top: 12, bottom: 96),
                 itemCount: lista.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                separatorBuilder: (_, __) => const SizedBox(height: 4),
                 itemBuilder: (BuildContext context, int indice) {
                   final Salon salon = lista[indice];
-                  return Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.meeting_room_rounded)),
-                      title: Text(salon.nombreCompleto),
-                      subtitle: Text(salon.direccionMapa ?? 'Sin ubicación de mapa registrada'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          IconButton(
-                            tooltip: 'Editar',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _abrirFormularioSalon(context, ref, salon: salon),
-                          ),
-                          IconButton(
-                            tooltip: 'Eliminar',
-                            icon: Icon(Icons.delete_outline_rounded, color: Theme.of(context).colorScheme.error),
-                            onPressed: () => _confirmarEliminarSalon(context, ref, salon),
-                          ),
-                        ],
-                      ),
-                    ),
+                  final bool conMapa =
+                      (salon.direccionMapa ?? '').trim().isNotEmpty;
+                  return _FilaCatalogo(
+                    inicial: const Icon(Icons.meeting_room_rounded, size: 20),
+                    titulo: salon.nombreCompleto,
+                    etiquetas: <Widget>[
+                      conMapa
+                          ? const EtiquetaDato(
+                              icono: Icons.map_outlined, texto: 'Con mapa')
+                          : const EtiquetaEstado(
+                              texto: 'Sin mapa',
+                              icono: Icons.location_off_outlined,
+                              tono: TonoEstado.neutro,
+                            ),
+                    ],
+                    onEditar: () =>
+                        _abrirFormularioSalon(context, ref, salon: salon),
+                    onEliminar: () =>
+                        _confirmarEliminarSalon(context, ref, salon),
                   );
                 },
               ),
@@ -310,23 +335,29 @@ class _TabSalones extends ConsumerWidget {
     );
   }
 
-  Future<void> _abrirFormularioSalon(BuildContext context, WidgetRef ref, {Salon? salon}) {
+  Future<void> _abrirFormularioSalon(BuildContext context, WidgetRef ref,
+      {Salon? salon}) {
     return showDialog<void>(
       context: context,
       builder: (_) => _FormularioSalon(salon: salon),
     );
   }
 
-  Future<void> _confirmarEliminarSalon(BuildContext context, WidgetRef ref, Salon salon) async {
+  Future<void> _confirmarEliminarSalon(
+      BuildContext context, WidgetRef ref, Salon salon) async {
     final bool? confirmar = await showDialog<bool>(
       context: context,
       builder: (BuildContext contexto) => AlertDialog(
         title: const Text('Eliminar salón'),
-        content: Text('¿Seguro que deseas eliminar "${salon.nombreCompleto}" del catálogo?'),
+        content: Text(
+            '¿Seguro que deseas eliminar "${salon.nombreCompleto}" del catálogo?'),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(contexto).pop(false), child: const Text('Cancelar')),
+          TextButton(
+              onPressed: () => Navigator.of(contexto).pop(false),
+              child: const Text('Cancelar')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(contexto).colorScheme.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(contexto).colorScheme.error),
             onPressed: () => Navigator.of(contexto).pop(true),
             child: const Text('Eliminar'),
           ),
@@ -386,13 +417,15 @@ class _FormularioSalonState extends ConsumerState<_FormularioSalon> {
           children: <Widget>[
             TextFormField(
               controller: _edificioCtrl,
-              decoration: const InputDecoration(labelText: 'Edificio (p. ej. Edificio de Posgrado)'),
+              decoration: const InputDecoration(
+                  labelText: 'Edificio (p. ej. Edificio de Posgrado)'),
               validator: _requerido,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _nombreCtrl,
-              decoration: const InputDecoration(labelText: 'Salón (p. ej. CC-301)'),
+              decoration:
+                  const InputDecoration(labelText: 'Salón (p. ej. CC-301)'),
               validator: _requerido,
             ),
             const SizedBox(height: 12),
@@ -408,18 +441,24 @@ class _FormularioSalonState extends ConsumerState<_FormularioSalon> {
         ),
       ),
       actions: <Widget>[
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
+        TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar')),
         FilledButton(
           onPressed: _enviando ? null : _guardar,
           child: _enviando
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2))
               : const Text('Guardar'),
         ),
       ],
     );
   }
 
-  String? _requerido(String? valor) => (valor == null || valor.trim().isEmpty) ? 'Campo obligatorio' : null;
+  String? _requerido(String? valor) =>
+      (valor == null || valor.trim().isEmpty) ? 'Campo obligatorio' : null;
 
   Future<void> _guardar() async {
     if (!(_llave.currentState?.validate() ?? false)) {
@@ -435,7 +474,8 @@ class _FormularioSalonState extends ConsumerState<_FormularioSalon> {
 
     setState(() => _enviando = true);
     try {
-      final SalonesCatalogo notificador = ref.read(salonesCatalogoProvider.notifier);
+      final SalonesCatalogo notificador =
+          ref.read(salonesCatalogoProvider.notifier);
       if (_esEdicion) {
         await notificador.actualizar(salon);
       } else {
@@ -452,17 +492,61 @@ class _FormularioSalonState extends ConsumerState<_FormularioSalon> {
   }
 }
 
-class _ListaVacia extends StatelessWidget {
-  const _ListaVacia({required this.mensaje});
+/// Fila de un catálogo: círculo con la clave o un ícono, nombre, etiquetas
+/// y botones para editar y eliminar.
+class _FilaCatalogo extends StatelessWidget {
+  const _FilaCatalogo({
+    required this.inicial,
+    required this.titulo,
+    required this.etiquetas,
+    required this.onEditar,
+    required this.onEliminar,
+  });
 
-  final String mensaje;
+  final Widget inicial;
+  final String titulo;
+  final List<Widget> etiquetas;
+  final VoidCallback onEditar;
+  final VoidCallback onEliminar;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(mensaje, textAlign: TextAlign.center),
+    final ColorScheme esquema = Theme.of(context).colorScheme;
+    return TarjetaAdmin(
+      onTap: onEditar,
+      flecha: false,
+      relleno: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+      child: Row(
+        children: <Widget>[
+          CircleAvatar(
+            backgroundColor: esquema.primaryContainer,
+            foregroundColor: esquema.onPrimaryContainer,
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              child: inicial,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                TituloTarjeta(titulo),
+                EtiquetasTarjeta(etiquetas: etiquetas),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Editar',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: onEditar,
+          ),
+          IconButton(
+            tooltip: 'Eliminar',
+            icon: Icon(Icons.delete_outline_rounded, color: esquema.error),
+            onPressed: onEliminar,
+          ),
+        ],
       ),
     );
   }

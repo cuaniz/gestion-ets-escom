@@ -105,6 +105,13 @@ void main() {
 
     setUp(() => repo = _RepoFalso());
 
+    /// Pantalla alta, para que los formularios quepan sin desplazarse.
+    void pantallaAlta(WidgetTester tester) {
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
     testWidgets('la lista muestra los avisos con el fijado primero',
         (WidgetTester tester) async {
       repo.avisos = <Aviso>[
@@ -121,6 +128,7 @@ void main() {
     });
 
     testWidgets('no publica sin título', (WidgetTester tester) async {
+      pantallaAlta(tester);
       tester.view.physicalSize = const Size(800, 2000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);

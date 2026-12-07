@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/dependencias_providers.dart';
 import '../../../core/error/failures.dart';
 import '../../../core/utils/date_formatter.dart';
+import '../../../core/widgets/admin_ui.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../domain/grupo_estudio.dart';
@@ -33,12 +34,9 @@ class GruposReportadosLista extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: <Widget>[
             if (lista.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'No hay grupos reportados.',
-                  textAlign: TextAlign.center,
-                ),
+              const VistaVacia(
+                icono: Icons.verified_user_outlined,
+                mensaje: 'No hay grupos reportados.',
               ),
             for (final GrupoEstudio g in lista) _TarjetaModeracion(grupo: g),
           ],
@@ -62,40 +60,62 @@ class _TarjetaModeracion extends ConsumerWidget {
     return grupo.revisado ? 'Visible · revisado' : 'Visible';
   }
 
+  /// Oculto por los reportes y todavía sin revisar: pide atención.
+  bool get _pendiente => grupo.oculto && !grupo.revisado;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme esquema = Theme.of(context).colorScheme;
     final TextStyle? pequeno = Theme.of(context).textTheme.bodySmall?.copyWith(
           color: esquema.onSurfaceVariant,
         );
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: esquema.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _pendiente ? esquema.error : esquema.outlineVariant,
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(grupo.nombre,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
+            TituloTarjeta(grupo.nombre),
             Text('${grupo.materia} · ${grupo.periodo}', style: pequeno),
             if (grupo.descripcion.isNotEmpty) ...<Widget>[
               const SizedBox(height: 4),
               Text(grupo.descripcion),
             ],
-            const SizedBox(height: 6),
-            Text(
-              '${grupo.plataforma.etiqueta} · ${grupo.reportes} '
-              '${grupo.reportes == 1 ? 'reporte' : 'reportes'} · '
-              '${grupo.integrantes} integrantes · '
-              '${DateFormatter.fechaCorta(grupo.creadoEn)}',
-              style: pequeno,
-            ),
-            Text(
-              _estado,
-              style: pequeno?.copyWith(
-                color: grupo.oculto ? esquema.error : null,
-                fontWeight: FontWeight.w600,
-              ),
+            EtiquetasTarjeta(
+              etiquetas: <Widget>[
+                EtiquetaEstado(
+                  texto: _estado,
+                  icono: grupo.oculto
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  tono: grupo.oculto ? TonoEstado.alerta : TonoEstado.neutro,
+                ),
+                EtiquetaDato(
+                  icono: Icons.forum_outlined,
+                  texto: grupo.plataforma.etiqueta,
+                ),
+                EtiquetaDato(
+                  icono: Icons.flag_outlined,
+                  texto: '${grupo.reportes} '
+                      '${grupo.reportes == 1 ? 'reporte' : 'reportes'}',
+                ),
+                EtiquetaDato(
+                  icono: Icons.people_outline_rounded,
+                  texto: '${grupo.integrantes} integrantes',
+                ),
+                EtiquetaDato(
+                  icono: Icons.calendar_today_outlined,
+                  texto: DateFormatter.fechaCorta(grupo.creadoEn),
+                ),
+              ],
             ),
             Wrap(
               alignment: WrapAlignment.end,

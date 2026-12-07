@@ -35,6 +35,20 @@ void main() {
       expect(porTurno['Vespertino'], 1);
     });
 
+    test('cuenta una sola vez la materia que tiene dos horarios', () {
+      final List<Examen> examenes = <Examen>[
+        examenDePrueba(id: 'so-0', unidadAprendizaje: 'SO', turno: Turno.matutino),
+        examenDePrueba(id: 'so-1', unidadAprendizaje: 'SO', turno: Turno.vespertino),
+        examenDePrueba(id: 'redes-0', unidadAprendizaje: 'Redes'),
+      ];
+
+      final EstadisticasDashboard stats =
+          EstadisticasDashboard.calcular(examenes);
+
+      expect(stats.totalExamenes, 3);
+      expect(stats.totalMaterias, 2);
+    });
+
     test('ordena las carreras de mayor a menor cantidad', () {
       final List<Examen> examenes = <Examen>[
         examenDePrueba(id: '1', carreraNombre: 'LCD'),

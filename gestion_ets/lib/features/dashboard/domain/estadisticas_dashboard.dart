@@ -20,6 +20,7 @@ class EstadisticasDashboard {
     required this.examenesPorCarrera,
     required this.examenesPorTurno,
     required this.proximosExamenes,
+    this.totalMaterias = 0,
     this.examenesPorTipo = const <ConteoPorEtiqueta>[],
     this.examenesPorDia = const <ConteoPorEtiqueta>[],
   });
@@ -29,12 +30,22 @@ class EstadisticasDashboard {
     final Map<String, int> porTurno = <String, int>{};
     final Map<String, int> porTipo = <String, int>{};
     final Map<DateTime, int> porDia = <DateTime, int>{};
+    // Una materia del calendario oficial puede tener varios horarios (uno
+    // por turno) y cada horario es un examen; aquí se cuentan una sola vez.
+    final Set<String> materias = <String>{};
 
     for (final Examen examen in examenes) {
-      porCarrera.update(examen.carreraNombre, (int v) => v + 1, ifAbsent: () => 1);
-      porTurno.update(examen.turno.etiqueta, (int v) => v + 1, ifAbsent: () => 1);
-      porTipo.update(examen.tipoPeriodo.etiqueta, (int v) => v + 1, ifAbsent: () => 1);
-      final DateTime dia = DateTime(examen.fecha.year, examen.fecha.month, examen.fecha.day);
+      materias.add(
+        '${examen.periodo}|${examen.carreraId}|${examen.unidadAprendizaje}',
+      );
+      porCarrera.update(examen.carreraNombre, (int v) => v + 1,
+          ifAbsent: () => 1);
+      porTurno.update(examen.turno.etiqueta, (int v) => v + 1,
+          ifAbsent: () => 1);
+      porTipo.update(examen.tipoPeriodo.etiqueta, (int v) => v + 1,
+          ifAbsent: () => 1);
+      final DateTime dia =
+          DateTime(examen.fecha.year, examen.fecha.month, examen.fecha.day);
       porDia.update(dia, (int v) => v + 1, ifAbsent: () => 1);
     }
 
@@ -48,19 +59,25 @@ class EstadisticasDashboard {
 
     return EstadisticasDashboard(
       totalExamenes: examenes.length,
+      totalMaterias: materias.length,
       examenesPorCarrera: porCarrera.entries
-          .map((MapEntry<String, int> e) => ConteoPorEtiqueta(etiqueta: e.key, total: e.value))
+          .map((MapEntry<String, int> e) =>
+              ConteoPorEtiqueta(etiqueta: e.key, total: e.value))
           .toList()
-        ..sort((ConteoPorEtiqueta a, ConteoPorEtiqueta b) => b.total.compareTo(a.total)),
+        ..sort((ConteoPorEtiqueta a, ConteoPorEtiqueta b) =>
+            b.total.compareTo(a.total)),
       examenesPorTurno: porTurno.entries
-          .map((MapEntry<String, int> e) => ConteoPorEtiqueta(etiqueta: e.key, total: e.value))
+          .map((MapEntry<String, int> e) =>
+              ConteoPorEtiqueta(etiqueta: e.key, total: e.value))
           .toList(),
       examenesPorTipo: porTipo.entries
-          .map((MapEntry<String, int> e) => ConteoPorEtiqueta(etiqueta: e.key, total: e.value))
+          .map((MapEntry<String, int> e) =>
+              ConteoPorEtiqueta(etiqueta: e.key, total: e.value))
           .toList(),
       examenesPorDia: diasOrdenados
           .map((DateTime d) => ConteoPorEtiqueta(
-                etiqueta: '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+                etiqueta:
+                    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
                 total: porDia[d] ?? 0,
               ))
           .toList(),
@@ -69,6 +86,10 @@ class EstadisticasDashboard {
   }
 
   final int totalExamenes;
+
+  /// Materias distintas (periodo, carrera y nombre). Es menor que
+  /// [totalExamenes] cuando una materia tiene varios horarios.
+  final int totalMaterias;
   final List<ConteoPorEtiqueta> examenesPorCarrera;
   final List<ConteoPorEtiqueta> examenesPorTurno;
   final List<ConteoPorEtiqueta> examenesPorTipo;

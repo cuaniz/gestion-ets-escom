@@ -156,6 +156,10 @@ void main() {
 
     testWidgets('un periodo nuevo pide un semestre válido',
         (WidgetTester tester) async {
+      // Pantalla alta, para que el botón Guardar quepa sin desplazarse.
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(app(const PeriodoFormScreen()));
       await tester.enterText(
         find.byKey(const ValueKey<String>('campo-semestre')),

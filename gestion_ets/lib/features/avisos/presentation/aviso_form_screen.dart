@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/error/failures.dart';
+import '../../../core/widgets/admin_ui.dart';
 import '../../../core/widgets/campo_fecha.dart';
 import '../../../core/widgets/error_view.dart';
 import '../domain/entities/aviso.dart';
@@ -103,7 +104,8 @@ class _AvisoFormScreenState extends ConsumerState<AvisoFormScreen> {
       context: context,
       builder: (BuildContext c) => AlertDialog(
         title: const Text('Borrar aviso'),
-        content: const Text('Los alumnos dejarán de verlo. No se puede deshacer.'),
+        content:
+            const Text('Los alumnos dejarán de verlo. No se puede deshacer.'),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(c).pop(false),
@@ -140,7 +142,8 @@ class _AvisoFormScreenState extends ConsumerState<AvisoFormScreen> {
       } else {
         _fechasClave[indice] = resultado;
       }
-      _fechasClave.sort((FechaClave a, FechaClave b) => a.fecha.compareTo(b.fecha));
+      _fechasClave
+          .sort((FechaClave a, FechaClave b) => a.fecha.compareTo(b.fecha));
     });
   }
 
@@ -151,66 +154,97 @@ class _AvisoFormScreenState extends ConsumerState<AvisoFormScreen> {
       body: Form(
         key: _formulario,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: <Widget>[
-            TextFormField(
-              key: const ValueKey<String>('campo-titulo'),
-              controller: _titulo,
-              maxLength: maximoTituloAviso,
-              decoration: const InputDecoration(labelText: 'Título'),
-              validator: (String? v) =>
-                  (v ?? '').trim().isEmpty ? 'Escribe un título' : null,
-            ),
-            TextFormField(
-              key: const ValueKey<String>('campo-texto'),
-              controller: _texto,
-              minLines: 3,
-              maxLines: 10,
-              maxLength: maximoTextoAviso,
-              decoration: const InputDecoration(labelText: 'Texto del aviso'),
-            ),
-            TextFormField(
-              key: const ValueKey<String>('campo-enlace'),
-              controller: _enlace,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'Enlace a la publicación original (opcional)',
-                hintText: 'https://www.facebook.com/escomipnmx/…',
-              ),
-              validator: (String? v) {
-                final String t = (v ?? '').trim();
-                return t.isEmpty || t.startsWith('https://') || t.startsWith('http://')
-                    ? null
-                    : 'El enlace debe empezar con https://';
-              },
-            ),
-            const SizedBox(height: 12),
-            CampoFecha(
-              etiqueta: 'Fecha de publicación',
-              valor: _fecha,
-              onCambio: (DateTime? d) {
-                if (d != null) {
-                  setState(() => _fecha = d);
-                }
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Fijar arriba'),
-              subtitle: const Text('Se muestra antes que los demás avisos'),
-              value: _fijado,
-              onChanged: (bool v) => setState(() => _fijado = v),
-            ),
-            const Divider(),
-            Row(
+            SeccionFormulario(
+              icono: Icons.article_outlined,
+              titulo: 'Contenido',
               children: <Widget>[
-                Expanded(
-                  child: Text(
-                    'Fechas clave (${_fechasClave.length}/$maximoFechasClave)',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const ValueKey<String>('campo-titulo'),
+                  controller: _titulo,
+                  maxLength: maximoTituloAviso,
+                  decoration: const InputDecoration(labelText: 'Título'),
+                  validator: (String? v) =>
+                      (v ?? '').trim().isEmpty ? 'Escribe un título' : null,
                 ),
-                TextButton.icon(
+                TextFormField(
+                  key: const ValueKey<String>('campo-texto'),
+                  controller: _texto,
+                  minLines: 3,
+                  maxLines: 10,
+                  maxLength: maximoTextoAviso,
+                  decoration:
+                      const InputDecoration(labelText: 'Texto del aviso'),
+                ),
+                TextFormField(
+                  key: const ValueKey<String>('campo-enlace'),
+                  controller: _enlace,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'Enlace a la publicación original (opcional)',
+                    hintText: 'https://www.facebook.com/escomipnmx/…',
+                  ),
+                  validator: (String? v) {
+                    final String t = (v ?? '').trim();
+                    return t.isEmpty ||
+                            t.startsWith('https://') ||
+                            t.startsWith('http://')
+                        ? null
+                        : 'El enlace debe empezar con https://';
+                  },
+                ),
+              ],
+            ),
+            SeccionFormulario(
+              icono: Icons.schedule_send_outlined,
+              titulo: 'Publicación',
+              children: <Widget>[
+                const SizedBox(height: 12),
+                CampoFecha(
+                  etiqueta: 'Fecha de publicación',
+                  valor: _fecha,
+                  onCambio: (DateTime? d) {
+                    if (d != null) {
+                      setState(() => _fecha = d);
+                    }
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Fijar arriba'),
+                  subtitle: const Text('Se muestra antes que los demás avisos'),
+                  value: _fijado,
+                  onChanged: (bool v) => setState(() => _fijado = v),
+                ),
+              ],
+            ),
+            SeccionFormulario(
+              icono: Icons.event_available_outlined,
+              titulo:
+                  'Fechas clave (${_fechasClave.length}/$maximoFechasClave)',
+              descripcion: 'Ej.: inicio y fin de inscripción o día de '
+                  'aplicación. Sirven para los recordatorios de los alumnos.',
+              children: <Widget>[
+                for (int i = 0; i < _fechasClave.length; i++)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.event_note_outlined),
+                    title: Text(_fechasClave[i].titulo),
+                    subtitle: Text(
+                      '${_fechasClave[i].tipo.etiqueta} · '
+                      '${MaterialLocalizations.of(context).formatMediumDate(_fechasClave[i].fecha)}',
+                    ),
+                    onTap: () => _editarFechaClave(i),
+                    trailing: IconButton(
+                      tooltip: 'Quitar fecha',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => setState(() => _fechasClave.removeAt(i)),
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                OutlinedButton.icon(
                   onPressed: _fechasClave.length >= maximoFechasClave
                       ? null
                       : () => _editarFechaClave(),
@@ -219,26 +253,6 @@ class _AvisoFormScreenState extends ConsumerState<AvisoFormScreen> {
                 ),
               ],
             ),
-            const Text(
-              'Ej.: inicio y fin de inscripción o día de aplicación. Sirven '
-              'para los recordatorios de los alumnos.',
-            ),
-            for (int i = 0; i < _fechasClave.length; i++)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event_note_outlined),
-                title: Text(_fechasClave[i].titulo),
-                subtitle: Text(
-                  '${_fechasClave[i].tipo.etiqueta} · '
-                  '${MaterialLocalizations.of(context).formatMediumDate(_fechasClave[i].fecha)}',
-                ),
-                onTap: () => _editarFechaClave(i),
-                trailing: IconButton(
-                  tooltip: 'Quitar fecha',
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => setState(() => _fechasClave.removeAt(i)),
-                ),
-              ),
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: _guardando ? null : _guardar,
@@ -278,7 +292,8 @@ class _DialogoFechaClaveState extends State<_DialogoFechaClave> {
   void initState() {
     super.initState();
     _tipo = widget.inicial?.tipo ?? TipoFechaClave.inscripcion;
-    _descripcion = TextEditingController(text: widget.inicial?.descripcion ?? '');
+    _descripcion =
+        TextEditingController(text: widget.inicial?.descripcion ?? '');
     _fecha = widget.inicial?.fecha;
   }
 
@@ -301,7 +316,8 @@ class _DialogoFechaClaveState extends State<_DialogoFechaClave> {
               decoration: const InputDecoration(labelText: 'Tipo'),
               items: <DropdownMenuItem<TipoFechaClave>>[
                 for (final TipoFechaClave t in TipoFechaClave.values)
-                  DropdownMenuItem<TipoFechaClave>(value: t, child: Text(t.etiqueta)),
+                  DropdownMenuItem<TipoFechaClave>(
+                      value: t, child: Text(t.etiqueta)),
               ],
               onChanged: (TipoFechaClave? t) =>
                   setState(() => _tipo = t ?? TipoFechaClave.otra),
