@@ -10,6 +10,9 @@ import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONArray
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Widget de pantalla de inicio **"Próximo ETS"** (F2.6).
@@ -28,6 +31,9 @@ class ProximoEtsWidget : HomeWidgetProvider() {
     companion object {
         /** Misma clave que `claveProximosEtsWidget` en Dart. */
         private const val CLAVE = "proximos_ets"
+
+        /** Fechas en español de México ("dic", "jueves"). */
+        private val ES_MX = Locale("es", "MX")
 
         /** Duración típica de un ETS (igual que `duracionExamenHoras`). */
         private const val DURACION_MS = 2L * 60 * 60 * 1000
@@ -51,8 +57,11 @@ class ProximoEtsWidget : HomeWidgetProvider() {
         widgetData: SharedPreferences,
     ) {
         val ahora = System.currentTimeMillis()
-        val proximo = leerEts(widgetData.getString(CLAVE, null))
-            .firstOrNull { it.inicio + DURACION_MS > ahora }
+        val pendientes = leerEts(widgetData.getString(CLAVE, null))
+            .filter { it.inicio + DURACION_MS > ahora }
+        val proximo = pendientes.firstOrNull()
+        // Cuántos ETS más hay después del que se muestra ("+2 más").
+        val despues = (pendientes.size - 1).coerceAtLeast(0)
 
         for (id in appWidgetIds) {
             val vistas = RemoteViews(context.packageName, R.layout.widget_proximo_ets)
@@ -66,7 +75,7 @@ class ProximoEtsWidget : HomeWidgetProvider() {
             if (proximo == null) {
                 mostrarSinEts(context, vistas)
             } else {
-                mostrarEts(context, vistas, proximo, ahora)
+                mostrarEts(context, vistas, proximo, ahora, despues)
             }
             appWidgetManager.updateAppWidget(id, vistas)
         }
@@ -94,16 +103,58 @@ class ProximoEtsWidget : HomeWidgetProvider() {
     private fun mostrarSinEts(context: Context, vistas: RemoteViews) {
         vistas.setTextViewText(R.id.widget_materia, context.getString(R.string.widget_sin_ets))
         vistas.setTextViewText(R.id.widget_cuando, context.getString(R.string.widget_abre_app))
-        vistas.setTextViewText(R.id.widget_salon, "")
-        vistas.setViewVisibility(R.id.widget_falta, View.GONE)
-        vistas.setViewVisibility(R.id.widget_cronometro, View.GONE)
+        // Sin día ni mes: el recuadro muestra un "+".
+        vistas.setViewVisibility(R.id.widget_dia, View.GONE)
+        vistas.setViewVisibility(R.id.widget_mes, View.GONE)
+        vistas.setViewVisibility(R.id.widget_ic_vacio, View.VISIBLE)
+        vistas.setViewVisibility(R.id.widget_ic_hora, View.GONE)
+        vistas.setViewVisibility(R.id.widget_fila_salon, View.GONE)
+        vistas.setViewVisibility(R.id.widget_mas, View.GONE)
+        vistas.setViewVisibility(R.id.widget_pastilla, View.GONE)
     }
 
-    private fun mostrarEts(context: Context, vistas: RemoteViews, ets: Ets, ahora: Long) {
-        vistas.setTextViewText(R.id.widget_materia, ets.materia)
-        vistas.setTextViewText(R.id.widget_cuando, ets.cuando)
-        vistas.setTextViewText(R.id.widget_salon, "Salón ${ets.salon}")
+    private fun mostrarEts(
+        context: Context,
+        vistas: RemoteViews,
+        ets: Ets,
+        ahora: Long,
+        despues: Int,
+    ) {
+        val inicio = Date(ets.inicio)
+        val fin = Date(ets.inicio + DURACION_MS)
+        val hora = SimpleDateFormat("HH:mm", ES_MX)
+        val diaSemana = SimpleDateFormat("EEEE", ES_MX).format(inicio)
+            .replaceFirstChar { it.titlecase(ES_MX) }
 
+        vistas.setTextViewText(R.id.widget_dia, SimpleDateFormat("d", ES_MX).format(inicio))
+        vistas.setTextViewText(
+            R.id.widget_mes,
+            SimpleDateFormat("MMM", ES_MX).format(inicio).replace(".", "").uppercase(ES_MX),
+        )
+        vistas.setViewVisibility(R.id.widget_dia, View.VISIBLE)
+        vistas.setViewVisibility(R.id.widget_mes, View.VISIBLE)
+        vistas.setViewVisibility(R.id.widget_ic_vacio, View.GONE)
+
+        vistas.setTextViewText(R.id.widget_materia, ets.materia)
+        vistas.setTextViewText(
+            R.id.widget_cuando,
+            "$diaSemana · ${hora.format(inicio)}–${hora.format(fin)}",
+        )
+        vistas.setViewVisibility(R.id.widget_ic_hora, View.VISIBLE)
+        vistas.setTextViewText(R.id.widget_salon, "Salón ${ets.salon}")
+        vistas.setViewVisibility(
+            R.id.widget_fila_salon,
+            if (ets.salon.isBlank()) View.GONE else View.VISIBLE,
+        )
+
+        if (despues > 0) {
+            vistas.setTextViewText(R.id.widget_mas, "+$despues más")
+            vistas.setViewVisibility(R.id.widget_mas, View.VISIBLE)
+        } else {
+            vistas.setViewVisibility(R.id.widget_mas, View.GONE)
+        }
+
+        vistas.setViewVisibility(R.id.widget_pastilla, View.VISIBLE)
         val falta = ets.inicio - ahora
         val puedeContarAtras = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
         if (falta in 1 until DIA_MS && puedeContarAtras) {

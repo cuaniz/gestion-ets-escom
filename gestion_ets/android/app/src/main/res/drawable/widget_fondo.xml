@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fondo del widget "Próximo ETS": rectángulo azul ESCOM con esquinas
-     redondeadas (Android dibuja este archivo, no Flutter). -->
+<!-- Fondo del widget "Próximo ETS": degradado azul ESCOM (como la tarjeta
+     de la convocatoria en Inicio) con esquinas redondeadas. Android dibuja
+     este archivo, no Flutter. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#FF006699" />
-    <corners android:radius="20dp" />
+    <gradient
+        android:angle="315"
+        android:endColor="#FF003F6B"
+        android:startColor="#FF0A82C4"
+        android:type="linear" />
+    <corners android:radius="24dp" />
 </shape>
