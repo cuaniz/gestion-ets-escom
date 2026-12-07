@@ -20,11 +20,45 @@ final FutureProvider<TablonAvisos> tablonAvisosProvider =
 
 /// Pestaña **Avisos**: avisos oficiales de ESCOM (fijados arriba), con su
 /// fecha, enlace a la publicación original y fechas clave.
-class AvisosScreen extends ConsumerWidget {
-  const AvisosScreen({super.key});
+///
+/// El tablón se guarda mientras la app está abierta; [alMostrarse] avisa
+/// cada vez que el alumno entra a la pestaña para volver a descargarlo
+/// (si no, un aviso publicado después no aparecía).
+class AvisosScreen extends ConsumerStatefulWidget {
+  const AvisosScreen({super.key, this.alMostrarse});
+
+  final Listenable? alMostrarse;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AvisosScreen> createState() => _AvisosScreenState();
+}
+
+class _AvisosScreenState extends ConsumerState<AvisosScreen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.alMostrarse?.addListener(_actualizar);
+  }
+
+  @override
+  void didUpdateWidget(AvisosScreen anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.alMostrarse != widget.alMostrarse) {
+      anterior.alMostrarse?.removeListener(_actualizar);
+      widget.alMostrarse?.addListener(_actualizar);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.alMostrarse?.removeListener(_actualizar);
+    super.dispose();
+  }
+
+  void _actualizar() => ref.invalidate(tablonAvisosProvider);
+
+  @override
+  Widget build(BuildContext context) {
     final AsyncValue<TablonAvisos> tablon = ref.watch(tablonAvisosProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Avisos')),

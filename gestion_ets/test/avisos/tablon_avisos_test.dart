@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestion_ets/core/di/dependencias_providers.dart';
 import 'package:gestion_ets/core/error/failures.dart';
 import 'package:gestion_ets/features/avisos/data/avisos_cache.dart';
 import 'package:gestion_ets/features/avisos/domain/entities/aviso.dart';
@@ -123,5 +124,29 @@ void main() {
     expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
     expect(find.text('Inicio: mar 5 de ene'), findsOneWidget);
     expect(find.text('Ver publicación original'), findsOneWidget);
+  });
+
+  testWidgets('al volver a la pestaña descarga los avisos nuevos',
+      (WidgetTester tester) async {
+    final _Repo repo = _Repo(<Aviso>[]);
+    final ValueNotifier<int> alMostrarse = ValueNotifier<int>(0);
+    addTearDown(alMostrarse.dispose);
+    await tester.pumpWidget(ProviderScope(
+      overrides: <Override>[
+        obtenerAvisosUseCaseProvider.overrideWithValue(
+          ObtenerAvisosUseCase(repositorio: repo, cache: cache),
+        ),
+      ],
+      child: MaterialApp(home: AvisosScreen(alMostrarse: alMostrarse)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Inscripción a ETS'), findsNothing);
+
+    // El administrador publica un aviso mientras la app sigue abierta.
+    repo.respuesta = <Aviso>[inscripcion];
+    alMostrarse.value++;
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inscripción a ETS'), findsOneWidget);
   });
 }

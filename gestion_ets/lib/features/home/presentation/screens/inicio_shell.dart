@@ -30,6 +30,7 @@ class InicioShell extends ConsumerStatefulWidget {
 class _InicioShellState extends ConsumerState<InicioShell> {
   static const int _tabInicio = 0;
   static const int _tabBuscar = 1;
+  static const int _tabAvisos = 2;
   static const int _tabGuia = 3;
 
   int _indiceSeleccionado = _tabInicio;
@@ -56,9 +57,14 @@ class _InicioShellState extends ConsumerState<InicioShell> {
   /// de búsqueda lo escucha y regresa al principio de la lista.
   final ValueNotifier<int> _buscarOtraVez = ValueNotifier<int>(0);
 
+  /// Sube 1 cada vez que se entra a "Avisos"; la pantalla de avisos lo
+  /// escucha y vuelve a descargarlos.
+  final ValueNotifier<int> _entroAAvisos = ValueNotifier<int>(0);
+
   @override
   void dispose() {
     _buscarOtraVez.dispose();
+    _entroAAvisos.dispose();
     super.dispose();
   }
 
@@ -66,6 +72,9 @@ class _InicioShellState extends ConsumerState<InicioShell> {
     if (indice == _tabBuscar && _indiceSeleccionado == _tabBuscar) {
       _buscarOtraVez.value++;
       return;
+    }
+    if (indice == _tabAvisos) {
+      _entroAAvisos.value++;
     }
     setState(() => _indiceSeleccionado = indice);
   }
@@ -95,7 +104,7 @@ class _InicioShellState extends ConsumerState<InicioShell> {
         onIrAGuia: () => _cambiarTab(_tabGuia),
       ),
       BusquedaScreen(volverArriba: _buscarOtraVez),
-      const AvisosScreen(),
+      AvisosScreen(alMostrarse: _entroAAvisos),
       const GuiaEtsScreen(),
       const PerfilScreen(),
     ];
