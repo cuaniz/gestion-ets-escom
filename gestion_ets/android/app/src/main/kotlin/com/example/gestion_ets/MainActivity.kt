@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -301,7 +303,8 @@ class MainActivity : FlutterActivity() {
         }
         val bitmap = BitmapFactory.decodeFile(source.absolutePath, options)
             ?: throw IllegalStateException("No se pudo decodificar la fotografía")
-        return writeBitmapToMediaDir(bitmap, subfolder)
+        val orientation = readOrientation { ExifInterface(source.absolutePath) }
+        return writeBitmapToMediaDir(applyOrientation(bitmap, orientation), subfolder)
     }
 
     private fun saveOptimizedImageFromUri(uri: Uri, subfolder: String): String {
@@ -315,7 +318,59 @@ class MainActivity : FlutterActivity() {
         val bitmap = contentResolver.openInputStream(uri)?.use { stream ->
             BitmapFactory.decodeStream(stream, null, options)
         } ?: throw IllegalStateException("No se pudo leer la imagen seleccionada")
-        return writeBitmapToMediaDir(bitmap, subfolder)
+        // ExifInterface(InputStream) existe desde Android 7 (API 24).
+        val orientation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            readOrientation {
+                contentResolver.openInputStream(uri)?.use { ExifInterface(it) }
+            }
+        } else {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+        return writeBitmapToMediaDir(applyOrientation(bitmap, orientation), subfolder)
+    }
+
+    /**
+     * Orientación guardada en los datos EXIF de la foto. Muchas cámaras (p. ej.
+     * Samsung) guardan la foto vertical "acostada" y anotan aquí que hay que
+     * girarla. BitmapFactory no la aplica y al volver a guardar el JPEG se
+     * pierde, por eso la foto se veía girada.
+     */
+    private fun readOrientation(abrir: () -> ExifInterface?): Int =
+        try {
+            abrir()?.getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            ) ?: ExifInterface.ORIENTATION_NORMAL
+        } catch (e: Exception) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+
+    /** Gira o voltea el bitmap según [orientation] para que quede derecho. */
+    private fun applyOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
+            else -> return bitmap
+        }
+        val girado = Bitmap.createBitmap(
+            bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true,
+        )
+        if (girado != bitmap) {
+            bitmap.recycle()
+        }
+        return girado
     }
 
     private fun writeBitmapToMediaDir(bitmap: Bitmap, subfolder: String): String {
