@@ -508,6 +508,18 @@ class _GuiaEtsScreenState extends ConsumerState<GuiaEtsScreen> {
                 ),
               ],
             ),
+            // Igual que en los pasos: solo aparece si hay algo palomeado.
+            if (listos > 0)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: const ValueKey<String>('reiniciar-documentos'),
+                  onPressed: () =>
+                      ref.read(checklistDocumentosProvider.notifier).reiniciar(),
+                  icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                  label: const Text('Reiniciar'),
+                ),
+              ),
             if (!tieneSesion)
               const Padding(
                 padding: EdgeInsets.only(top: 4),

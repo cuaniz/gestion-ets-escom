@@ -96,6 +96,19 @@ class ChecklistDocumentosNotifier extends Notifier<Map<String, bool>> {
       clave: AppConstants.prefChecklistDocumentos,
     );
   }
+
+  /// Quita todas las palomitas de los documentos.
+  Future<void> reiniciar() async {
+    final String? cuentaId = ref.read(idCuentaActivaProvider);
+    if (cuentaId == null) return;
+    const Map<String, bool> limpio = <String, bool>{};
+    state = limpio;
+    await _local.guardarChecklist(
+      cuentaId,
+      limpio,
+      clave: AppConstants.prefChecklistDocumentos,
+    );
+  }
 }
 
 /// Checklist interactivo de los pasos del trámite (vienen de la guía).
