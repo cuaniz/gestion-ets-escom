@@ -61,6 +61,17 @@ List<MateriaOfertada> agruparPorMateria(List<Examen> examenes) {
 }
 
 /// Un día del calendario con las materias que se examinan ese día.
+/// Las primeras [limite] materias en el orden en que se muestran (por
+/// fecha). Sirve para limitar también la vista de tabla.
+List<MateriaOfertada> primerasPorFecha(
+  List<MateriaOfertada> materias,
+  int limite,
+) =>
+    <MateriaOfertada>[
+      for (final DiaDeExamenes dia in agruparPorFecha(materias))
+        ...dia.materias,
+    ].take(limite).toList();
+
 class DiaDeExamenes {
   const DiaDeExamenes({required this.dia, required this.materias});
 
@@ -106,20 +117,36 @@ class ListaMateriasAgrupadas extends StatelessWidget {
     required this.materias,
     required this.onAbrirDetalle,
     this.enMisEts = const <String>{},
+    this.limite,
   });
 
   final List<MateriaOfertada> materias;
   final ValueChanged<Examen> onAbrirDetalle;
   final Set<String> enMisEts;
 
+  /// Cuántas materias mostrar (en orden de fecha); `null` = todas. Los
+  /// encabezados de cada día siguen contando todas las del día.
+  final int? limite;
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme esquema = Theme.of(context).colorScheme;
     final TextTheme texto = Theme.of(context).textTheme;
+    int restantes = limite ?? materias.length;
+    final List<(DiaDeExamenes, List<MateriaOfertada>)> visibles =
+        <(DiaDeExamenes, List<MateriaOfertada>)>[];
+    for (final DiaDeExamenes dia in agruparPorFecha(materias)) {
+      if (restantes <= 0) break;
+      final List<MateriaOfertada> delDia =
+          dia.materias.take(restantes).toList();
+      restantes -= delDia.length;
+      visibles.add((dia, delDia));
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        for (final DiaDeExamenes dia in agruparPorFecha(materias)) ...<Widget>[
+        for (final (DiaDeExamenes dia, List<MateriaOfertada> delDia)
+            in visibles) ...<Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Row(
@@ -144,7 +171,7 @@ class ListaMateriasAgrupadas extends StatelessWidget {
               ],
             ),
           ),
-          for (final MateriaOfertada materia in dia.materias)
+          for (final MateriaOfertada materia in delDia)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: _TarjetaMateria(

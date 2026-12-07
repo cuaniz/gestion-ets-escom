@@ -176,11 +176,16 @@ void main() {
     testWidgets('abre el vigente con estadísticas y calendario', (WidgetTester tester) async {
       final _HistorialFalso h = await montar(tester);
       expect(h.pedidos, <String>[vigente.id]);
-      expect(find.text('2 materias'), findsOneWidget);
-      expect(find.text('1 piden proyecto'), findsOneWidget);
+      // Pestaña Calendario: una tarjeta por materia.
+      expect(find.text('Sistemas Operativos'), findsOneWidget);
+      expect(find.text('Pidió proyecto'), findsOneWidget);
+
+      await tester.tap(find.text('Estadísticas'));
+      await tester.pumpAndSettle();
+      expect(find.text('materias'), findsOneWidget);
+      expect(find.text('piden proyecto'), findsOneWidget);
       expect(find.text('Materias por periodo'), findsOneWidget);
       expect(find.text('Coordinadores frecuentes'), findsOneWidget);
-      expect(find.text('Sistemas Operativos (ISC)'), findsOneWidget);
       // El periodo sin exámenes (creado a mano) no se ofrece.
       expect(find.textContaining('2027-1'), findsNothing);
     });
@@ -192,7 +197,7 @@ void main() {
       await tester.tap(find.text(pasado.nombre).last);
       await tester.pumpAndSettle();
       expect(h.pedidos, <String>[vigente.id, pasado.id]);
-      expect(find.text('Física Vieja (ISC)'), findsOneWidget);
+      expect(find.text('Física Vieja'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'quimica');
       await tester.pump();
@@ -201,7 +206,7 @@ void main() {
 
     testWidgets('tocar un examen muestra su detalle', (WidgetTester tester) async {
       await montar(tester);
-      await tester.tap(find.text('Sistemas Operativos (ISC)'));
+      await tester.tap(find.text('Sistemas Operativos'));
       await tester.pumpAndSettle();
       expect(find.text('Coordinador: Ada'), findsOneWidget);
     });
@@ -211,7 +216,47 @@ void main() {
         vigente.id: const SinConexionFailure('Sin conexión a internet'),
       });
       expect(find.text('Sin conexión a internet'), findsOneWidget);
+      // Las barras por periodo no necesitan los exámenes.
+      await tester.tap(find.text('Estadísticas'));
+      await tester.pumpAndSettle();
       expect(find.text('Materias por periodo'), findsOneWidget);
+    });
+
+    testWidgets('los dos horarios de una materia van en una sola tarjeta',
+        (WidgetTester tester) async {
+      await montar(tester, examenes: <String, Object>{
+        vigente.id: <Examen>[
+          _examen('Redes', hora: 8),
+          _examen('Redes', hora: 14),
+          _examen('Bases de Datos', hora: 8),
+        ],
+      });
+      expect(find.text('Redes'), findsOneWidget);
+      expect(find.text('08:00–10:00 y 14:00–16:00'), findsOneWidget);
+      expect(find.text('ISC'), findsNWidgets(2), reason: 'carrera en mayúsculas');
+      // Dentro del día van en orden alfabético.
+      expect(
+        tester.getTopLeft(find.text('Bases de Datos')).dy,
+        lessThan(tester.getTopLeft(find.text('Redes')).dy),
+      );
+    });
+
+    testWidgets('muestra 15 materias y "Ver más" agrega las demás',
+        (WidgetTester tester) async {
+      await montar(tester, examenes: <String, Object>{
+        vigente.id: <Examen>[
+          for (int i = 0; i < 20; i++)
+            _examen('Materia ${i.toString().padLeft(2, '0')}'),
+        ],
+      });
+      expect(find.text('Materia 14'), findsOneWidget);
+      expect(find.text('Materia 15'), findsNothing);
+      expect(find.text('Mostrando 15 de 20 materias'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey<String>('ver-mas')));
+      await tester.pumpAndSettle();
+      expect(find.text('Materia 19'), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('ver-mas')), findsNothing);
     });
 
     testWidgets('sin periodos con datos', (WidgetTester tester) async {

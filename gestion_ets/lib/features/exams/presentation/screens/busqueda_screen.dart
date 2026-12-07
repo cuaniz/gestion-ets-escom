@@ -5,6 +5,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../routing/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/widgets/boton_ver_mas.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../catalogs/domain/entities/carrera.dart';
@@ -40,6 +41,9 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
   bool _mostrarBotonArriba = false;
   bool _vistaTabla = false;
   bool _verTodo = false;
+
+  /// Cuántas materias se ven ("Ver más" agrega otras [tamanoPagina]).
+  int _limite = tamanoPagina;
 
   @override
   void initState() {
@@ -94,6 +98,13 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
         ref.watch(ref.watch(favoritosCuentaActivaProvider)).valueOrNull ??
             const <String>{};
 
+    // Al cambiar la búsqueda o un filtro se vuelve a la primera página.
+    ref.listen<FiltrosExamen>(filtrosBusquedaProvider, (_, __) {
+      if (_limite != tamanoPagina) {
+        setState(() => _limite = tamanoPagina);
+      }
+    });
+
     ref.listen<AsyncValue<List<Examen>>>(resultadosBusquedaProvider, (
       AsyncValue<List<Examen>>? anterior,
       AsyncValue<List<Examen>> actual,
@@ -138,7 +149,8 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
             ref.read(resultadosBusquedaProvider.notifier).actualizar(),
         child: ListView(
           controller: _scroll,
-          padding: const EdgeInsets.only(bottom: 24),
+          // Espacio para que el botón "Volver arriba" no tape "Ver más".
+          padding: const EdgeInsets.only(bottom: 88),
           children: <Widget>[
             CampoBusquedaEts(
               filtros: filtros,
@@ -258,7 +270,10 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
               ),
               const SizedBox(height: 8),
               TextButton.icon(
-                onPressed: () => setState(() => _verTodo = true),
+                onPressed: () => setState(() {
+                  _verTodo = true;
+                  _limite = tamanoPagina;
+                }),
                 icon: const Icon(Icons.list_alt_rounded),
                 label: Text(
                   totalMaterias > 0
@@ -361,6 +376,7 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
           return _estadoVacio(context);
         }
         final List<MateriaOfertada> materias = agruparPorMateria(examenes);
+        final int limite = _limite.clamp(0, materias.length);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -387,7 +403,11 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
             ),
             if (_vistaTabla)
               TablaResultadosExamenes(
-                examenes: examenes,
+                examenes: <Examen>[
+                  for (final MateriaOfertada m
+                      in primerasPorFecha(materias, limite))
+                    ...m.opciones,
+                ],
                 favoritos: favoritos,
                 onAlternarFavorito: (Examen examen) {
                   final String? cuentaId = ref.read(idCuentaActivaProvider);
@@ -405,10 +425,18 @@ class _BusquedaScreenState extends ConsumerState<BusquedaScreen> {
             else
               ListaMateriasAgrupadas(
                 materias: materias,
+                limite: limite,
                 enMisEts: favoritos,
                 onAbrirDetalle: (Examen examen) =>
                     _abrirDetalle(context, examen),
               ),
+            BotonVerMas(
+              mostrados: limite,
+              total: materias.length,
+              onVerMas: () => setState(
+                () => _limite = siguienteLimite(limite, materias.length),
+              ),
+            ),
           ],
         );
       },

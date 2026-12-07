@@ -53,6 +53,25 @@ void main() {
     await tester.tap(find.textContaining('Ver toda la oferta'));
     await tester.pumpAndSettle();
 
+    // De 40 materias se ven las primeras 15 y luego "Ver más".
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('ver-mas')),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Mostrando 15 de 40 materias'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('ver-mas')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('ver-mas')));
+    await tester.pumpAndSettle();
+    // El botón bajó: hay que desplazarse otra vez para verlo.
+    await tester.scrollUntilVisible(
+      find.text('Mostrando 30 de 40 materias'),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Mostrando 30 de 40 materias'), findsOneWidget);
+
     // Baja hasta que el buscador ya no se ve.
     await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
     await tester.pumpAndSettle();

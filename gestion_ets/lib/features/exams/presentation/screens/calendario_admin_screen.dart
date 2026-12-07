@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/admin_ui.dart';
+import '../../../../core/widgets/boton_ver_mas.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../domain/entities/materia_oficial.dart';
@@ -36,6 +37,9 @@ class _CalendarioAdminScreenState extends ConsumerState<CalendarioAdminScreen> {
 
   /// Si todavía hay que bajar hasta [_resaltada] cuando termine de recargar.
   bool _llevarAResaltada = false;
+
+  /// Cuántas materias se ven ("Ver más" agrega otras [tamanoPagina]).
+  int _limite = tamanoPagina;
   Timer? _quitarResaltado;
 
   /// Una llave por materia para poder bajar hasta ella.
@@ -113,6 +117,24 @@ class _CalendarioAdminScreenState extends ConsumerState<CalendarioAdminScreen> {
             .length;
         final List<MapEntry<String, List<MateriaOficial>>> dias =
             agruparPorDia(visibles);
+        // Orden en pantalla (por día) para saber cuáles caben en el límite.
+        final List<MateriaOficial> enOrden = <MateriaOficial>[
+          for (final MapEntry<String, List<MateriaOficial>> d in dias)
+            ...d.value,
+        ];
+        // Si la materia recién corregida quedó más abajo, se abre la lista
+        // hasta ella para poder bajar y resaltarla.
+        if (_llevarAResaltada && _resaltada != null) {
+          final int i =
+              enOrden.indexWhere((MateriaOficial m) => m.id == _resaltada);
+          if (i >= _limite) {
+            _limite = i + 1;
+          }
+        }
+        final int mostrar = _limite.clamp(0, enOrden.length);
+        final Set<String> idsVisibles = <String>{
+          for (final MateriaOficial m in enOrden.take(mostrar)) m.id,
+        };
         // Column dentro de SingleChildScrollView (y no un ListView) para que
         // todas las tarjetas existan y se pueda bajar hasta cualquiera.
         return RefreshIndicator(
@@ -130,7 +152,10 @@ class _CalendarioAdminScreenState extends ConsumerState<CalendarioAdminScreen> {
                       hintText: 'Buscar materia',
                       prefixIcon: Icon(Icons.search_rounded),
                     ),
-                    onChanged: (String t) => setState(() => _texto = t),
+                    onChanged: (String t) => setState(() {
+                      _texto = t;
+                      _limite = tamanoPagina;
+                    }),
                   ),
                 ),
                 Padding(
@@ -139,8 +164,10 @@ class _CalendarioAdminScreenState extends ConsumerState<CalendarioAdminScreen> {
                     total: todas.length,
                     conCambios: conCambios,
                     soloConCambios: _soloConCambios,
-                    onSoloConCambios: (bool v) =>
-                        setState(() => _soloConCambios = v),
+                    onSoloConCambios: (bool v) => setState(() {
+                      _soloConCambios = v;
+                      _limite = tamanoPagina;
+                    }),
                   ),
                 ),
                 if (todas.isEmpty)
@@ -154,17 +181,27 @@ class _CalendarioAdminScreenState extends ConsumerState<CalendarioAdminScreen> {
                     icono: Icons.search_off_rounded,
                     mensaje: 'Ninguna materia coincide con la búsqueda.',
                   ),
-                for (final MapEntry<String, List<MateriaOficial>> dia
-                    in dias) ...<Widget>[
-                  _EncabezadoDia(fecha: dia.key, cantidad: dia.value.length),
-                  for (final MateriaOficial m in dia.value)
-                    _TarjetaMateria(
-                      key: _llaveDe(m.id),
-                      materia: m,
-                      resaltada: m.id == _resaltada,
-                      onTap: () => _abrir(m),
-                    ),
-                ],
+                for (final MapEntry<String, List<MateriaOficial>> dia in dias)
+                  if (dia.value.any(
+                    (MateriaOficial m) => idsVisibles.contains(m.id),
+                  )) ...<Widget>[
+                    _EncabezadoDia(fecha: dia.key, cantidad: dia.value.length),
+                    for (final MateriaOficial m in dia.value)
+                      if (idsVisibles.contains(m.id))
+                        _TarjetaMateria(
+                          key: _llaveDe(m.id),
+                          materia: m,
+                          resaltada: m.id == _resaltada,
+                          onTap: () => _abrir(m),
+                        ),
+                  ],
+                BotonVerMas(
+                  mostrados: mostrar,
+                  total: enOrden.length,
+                  onVerMas: () => setState(
+                    () => _limite = siguienteLimite(mostrar, enOrden.length),
+                  ),
+                ),
               ],
             ),
           ),
