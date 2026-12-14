@@ -167,7 +167,7 @@ EntradaEts _parsearElemento(
     fecha: fecha,
     franjas: franjas,
     horarioTexto: horarioTexto,
-    coordinador: _valorTexto(campos['coordinador']),
+    coordinador: corregirMayusculas(_valorTexto(campos['coordinador'])),
     correo: validarCorreo(_valorTexto(campos['correo'])),
     salonTexto: salonTexto,
     salon: salon.actual,
@@ -189,10 +189,10 @@ EntradaEts _parsearElemento(
   final RegExpMatch? m =
       RegExp(r'^(.*)/\s*([A-Za-z]{2,5})\s*-\s*(\d{4})\s*$').firstMatch(texto);
   if (m == null) {
-    return (materia: texto.trim(), carrera: '', plan: '');
+    return (materia: corregirMayusculas(texto.trim()), carrera: '', plan: '');
   }
   return (
-    materia: m.group(1)!.trim(),
+    materia: corregirMayusculas(m.group(1)!.trim()),
     carrera: m.group(2)!.toUpperCase(),
     plan: m.group(3)!,
   );

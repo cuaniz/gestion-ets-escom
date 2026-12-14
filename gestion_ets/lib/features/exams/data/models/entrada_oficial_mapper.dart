@@ -1,5 +1,6 @@
 import '../../../../core/local/seed/datos_semilla_escom.dart';
 import '../../../../core/network/fechas_firestore.dart';
+import '../../../../core/utils/corregir_mayusculas.dart';
 import '../../domain/entities/examen.dart';
 import 'examen_model.dart';
 
@@ -51,7 +52,8 @@ class EntradaOficialMapper {
       return const <ExamenModel>[];
     }
     final String clave = entrada['clave'] as String? ?? '';
-    final String materia = entrada['materia'] as String? ?? '';
+    final String materia =
+        corregirMayusculas(entrada['materia'] as String? ?? '');
     final String carreraId = (entrada['carrera'] as String? ?? '').toLowerCase();
     final String salon = entrada['salon'] as String? ?? '';
     final String nota = _notaConEnlaces(
@@ -88,7 +90,8 @@ class EntradaOficialMapper {
         turno: inicioMinutos < 14 * 60 ? Turno.matutino : Turno.vespertino,
         salonId: 'salon-${_slug(salon)}',
         salonNombre: salon,
-        profesorEvaluador: entrada['coordinador'] as String? ?? '',
+        profesorEvaluador:
+            corregirMayusculas(entrada['coordinador'] as String? ?? ''),
         tipoPeriodo: TipoPeriodoEts.desdeTexto(
           entrada['tipoPeriodo'] as String? ?? '',
         ),

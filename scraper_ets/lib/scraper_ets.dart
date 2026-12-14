@@ -5,6 +5,7 @@ export 'src/modelos.dart';
 export 'src/normalizadores.dart'
     show
         normalizarTexto,
+        corregirMayusculas,
         claveEntrada,
         parsearHorario,
         parsearSalon,

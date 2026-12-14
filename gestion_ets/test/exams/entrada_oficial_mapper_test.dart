@@ -14,6 +14,7 @@ Map<String, dynamic> entrada({
   ],
   String nota = '',
   List<String> enlacesNota = const <String>[],
+  String coordinador = 'COORDINADOR 3',
 }) =>
     <String, dynamic>{
       'clave': 'sistemas-operativos-isc-2020',
@@ -24,7 +25,7 @@ Map<String, dynamic> entrada({
       'fecha': fecha,
       'franjas': franjas,
       'horarioTexto': '8:00 a 10:00 y 14:00 a 16:00',
-      'coordinador': 'COORDINADOR 3',
+      'coordinador': coordinador,
       'correo': 'coordinador3@example.test',
       'salonTexto': '4113-->CAMBIA A 2105/LS2',
       'salon': '2105/LS2',
@@ -82,6 +83,20 @@ void main() {
     expect(e.salonAnterior, '4113');
     expect(e.guiaUrl, endsWith('guia.zip'));
     expect(e.requiereProyecto, isNull);
+  });
+
+  test('corrige las letras con acento que la página deja en minúscula', () {
+    final ExamenModel e = mapper
+        .examenesDe(
+          entrada(
+            materia: 'CáLCULO',
+            coordinador: 'TONáHTIU ARTURO RAMíREZ MAGAñA',
+          ),
+          periodo: '2026-2',
+        )
+        .first;
+    expect(e.profesorEvaluador, 'TONÁHTIU ARTURO RAMÍREZ MAGAÑA');
+    expect(e.unidadAprendizaje, 'CÁLCULO');
   });
 
   test('el semestre ignora acentos y mayúsculas, y usa la parte antes de "|"',

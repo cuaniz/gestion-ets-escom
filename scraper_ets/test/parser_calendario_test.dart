@@ -137,13 +137,26 @@ void main() {
     expect(r.entradas.single.horarioTexto, 'Por definir');
     expect(r.advertencias.single, contains('horario no reconocido'));
   });
+
+  test('corrige las letras con acento que la página deja en minúscula', () {
+    final ResultadoParseo r = parsearCalendario('''
+<h2>ETS Ordinario - Sem. 20271</h2>
+<ul class="list collapsible">${_li('ALGORITMOS / ISC - 2020', coordinador: 'TONáHTIU RAMíREZ MAGAñA')}</ul>''');
+    expect(r.entradas.single.coordinador, 'TONÁHTIU RAMÍREZ MAGAÑA');
+  });
 }
 
-String _li(String titulo, {String horario = '8:00 a 10:00'}) => '''
+String _li(
+  String titulo, {
+  String horario = '8:00 a 10:00',
+  String coordinador = 'COORDINADOR 1',
+}) =>
+    '''
 <li><div class="collapsible-header"><span><b>$titulo</b></span></div>
 <div class="collapsible-body"><span>
 <i class="fas fa-calendar"></i> Fecha: <b>11 de ene de 2027</b><br>
 <i class="fas fa-clock"></i> Horario: <b>$horario</b><br>
+<i class="fas fa-user"></i> Coordinador: <b>$coordinador</b><br>
 <i class="fas fa-at"></i> Salón/Laboratorio: <b>1202</b><br>
 <i class="fas fa-info"></i> Nota:
 </span></div></li>''';
