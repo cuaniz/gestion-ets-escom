@@ -109,7 +109,7 @@ gestion_ets/                 App Flutter
   firestore_tests/           Pruebas de las reglas con el emulador
 scraper_ets/                 Scraper del calendario oficial (Dart)
 .github/workflows/           Ejecución programada del scraper
-docs/PLAN.md                 Especificación, avance y decisiones del proyecto
+docs/capturas/               Capturas de pantalla
 ```
 
 ## Cómo ejecutarlo
